@@ -132,7 +132,7 @@ def _match(name, apps):
     names = {a.lower(): a for a in apps}
     if low in names:
         return names[low]
-    part = sorted((a for a in apps if low in a.lower()), key=lambda a: (not a.lower().startswith(low), len(a)))
+    part = sorted((a for a in apps if low in a.lower()), key=lambda a: (not re.search(rf"(?<!\w){re.escape(low)}(?!\w)", a.lower()), len(a)))
     if part:
         return part[0]
     close = difflib.get_close_matches(low, names, n=1, cutoff=0.7)
@@ -177,6 +177,14 @@ def play_youtube(query: str, autoplay: bool = True) -> dict:
         except OSError:
             pass
     return open_url(results)
+
+def search_spotify(query: str) -> dict:
+    """Show Spotify search results for a song or artist in the Spotify app. Does not start playback."""
+    try:
+        os.startfile("spotify:search:" + urllib.parse.quote(query))
+    except OSError:
+        return {"ok": False, "error": "Could not open Spotify. Is it installed?"}
+    return {"ok": True, "note": "Search opened, nothing is playing yet. The user has to press Play."}
 
 def extract_link(text, html=""):
     """First web link in a copied selection (HTML clipboard first, then plain text)."""
@@ -370,6 +378,6 @@ def read_own_code(file: str, function: str = "") -> dict:
         s = m.group(0)
     return {"ok": True, "code": s[:12000]}
 
-ALL = [list_windows, window_control, list_apps, open_app, open_url, web_search, play_youtube, get_selection,
+ALL = [list_windows, window_control, list_apps, open_app, open_url, web_search, play_youtube, search_spotify, get_selection,
        open_selected_link, find_files, open_path, type_text, press_keys, click_element, set_volume, change_volume,
        set_mute, set_brightness, media, power, read_log, read_own_code]
