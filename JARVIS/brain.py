@@ -3,7 +3,8 @@ import functools, logging, os, re, time
 from datetime import datetime
 import config, tools, features, weather, skills, control, webapps, chatreader, language as languages
 
-SENSITIVE = {"open_url", "open_selected_link", "type_text", "press_keys", "click_element", "ask_ai", "run_routine", "set_autostart", "web_fill", "web_open_result", "set_radio", "web_search", "play_youtube", "remember", "remember_folder"}
+SENSITIVE = {"open_url", "open_selected_link", "type_text", "press_keys", "click_element", "ask_ai", "run_routine", "set_autostart", "web_fill", "web_open_result", "set_radio", "web_search", "play_youtube", "remember", "remember_folder",
+             "set_guard", "register_face", "cancel_reminders", "set_sense", "hud_window", "open_path"}
 PROMPT = """You are JARVIS, a voice assistant controlling the user's Windows PC.
 Reply in the SAME language the user used, in natural spoken sentences without markdown, because replies are read aloud.
 Address the user politely like a butler ('sir' or the local equivalent; in Vietnamese use 'tôi' and 'Ngài').

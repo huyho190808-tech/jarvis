@@ -42,15 +42,14 @@ class Speaker:
             pass
         while True:
             text, lang = self.q.get()
-            if not features.senses["mouth"]:
-                continue
-            self.speaking = True; self.stop.clear(); self.on_state("speak")
-            try:
-                self.speak(text, lang)
-            except Exception as e:
-                logging.exception("speak"); self.on_error(f"Voice error: {e}")
-            time.sleep(0.2)
-            if self.q.empty():
+            if features.senses["mouth"]:  # muted: drop the text, but still reset "speaking" below
+                self.speaking = True; self.stop.clear(); self.on_state("speak")
+                try:
+                    self.speak(text, lang)
+                except Exception as e:
+                    logging.exception("speak"); self.on_error(f"Voice error: {e}")
+                time.sleep(0.2)
+            if self.speaking and self.q.empty():
                 self.speaking = False; self.on_state("idle"); self.on_done()
 
     def synth(self, text, lang, index):

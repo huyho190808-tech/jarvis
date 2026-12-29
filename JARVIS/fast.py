@@ -37,13 +37,15 @@ def take(t, words):
 def keyboard(t):
     if not re.search(ANCHOR, t):
         return None
-    rest, effect = t, None
+    rest, effect, phrase = t, None, None
     for name, words in EFFECTS.items():
         rest, found = take(rest, words)
         if found:
-            effect = name
+            effect, phrase = name, found
             break
     rest, color = take(rest, COLORS)
+    if color and phrase == "chuyển màu":  # "chuyển màu đỏ" means change to red, not cycle
+        effect = None
     while True:
         rest, found = take(rest, FILLER)
         if not found:
@@ -84,8 +86,10 @@ def match(text):
         return reply(lambda: features.set_keyboard("", 0), "Đã nhận, đang tắt đèn phím.", "Turning the keyboard light off.")
     if (run := keyboard(t)):
         return reply(run, "Vâng, đang đổi đèn.", "Changing the lights, sir.")
-    if (m := is_(r"(tăng|giảm) âm lượng(?: thêm| lên| xuống)?(?: (\d+))?%?|(?:turn )?volume (up|down)(?: by)?(?: (\d+))?%?")):
-        up, amount = m[1] == "tăng" or m[3] == "up", m[2] or m[4]
+    if (m := is_(r"(tăng|giảm) âm lượng(?: (thêm|lên|xuống))?(?: (\d+))?%?|(?:turn )?volume (up|down)(?: by)?(?: (\d+))?%?")):
+        if m[2] in ("lên", "xuống") and m[3]:  # "lên 50" is a target level, not a step
+            return reply(lambda: tools.set_volume(int(m[3])), "Vâng, thưa Ngài.", "Yes, sir.")
+        up, amount = m[1] == "tăng" or m[4] == "up", m[3] or m[5]
         return reply(lambda: tools.change_volume(int(amount or 10) * (1 if up else -1)), "Vâng, thưa Ngài.", "Yes, sir.")
     if (m := is_(r"(?:đặt |chỉnh )?âm lượng (?:còn |là |lên |xuống )?(\d+)%?|(?:set )?volume (?:to )?(\d+)%?")):
         return reply(lambda: tools.set_volume(int(m[1] or m[2])), "Vâng, thưa Ngài.", "Yes, sir.")
@@ -93,8 +97,10 @@ def match(text):
         return reply(lambda: tools.set_mute(True), "Đã tắt tiếng.", "Muted.")
     if is_(r"bật tiếng|bật âm thanh|unmute"):
         return reply(lambda: tools.set_mute(False), "Đã bật tiếng.", "Sound is on.")
-    if (m := is_(r"(tăng|giảm) độ sáng(?: thêm| lên| xuống)?(?: (\d+))?%?|brightness (up|down)(?: (\d+))?%?")):
-        return reply(lambda: brightness_step(m[1] == "tăng" or m[3] == "up", m[2] or m[4]), "Vâng, thưa Ngài.", "Yes, sir.")
+    if (m := is_(r"(tăng|giảm) độ sáng(?: (thêm|lên|xuống))?(?: (\d+))?%?|brightness (up|down)(?: (\d+))?%?")):
+        if m[2] in ("lên", "xuống") and m[3]:
+            return reply(lambda: tools.set_brightness(int(m[3])), "Vâng, thưa Ngài.", "Yes, sir.")
+        return reply(lambda: brightness_step(m[1] == "tăng" or m[4] == "up", m[3] or m[5]), "Vâng, thưa Ngài.", "Yes, sir.")
     if (m := is_(r"(?:đặt |chỉnh )?độ sáng (?:còn |là |lên |xuống )?(\d+)%?|(?:set )?brightness (?:to )?(\d+)%?")):
         return reply(lambda: tools.set_brightness(int(m[1] or m[2])), "Vâng, thưa Ngài.", "Yes, sir.")
     if is_(r"tạm dừng( nhạc| video)?|dừng nhạc|phát tiếp|tiếp tục phát|pause( music| the music| video)?|resume"):

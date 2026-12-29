@@ -11,6 +11,7 @@ import config, tools
 say = lambda text: None                   # announce something (translated to the user's language)
 ai = lambda prompt, image=None: ""        # one-off model call
 hud = lambda action: None                 # "full", "mini", "quit"
+open_mic = lambda: None                   # turn the microphone button back on
 submit = lambda text, reply, speak: None  # run a command as if the user typed it
 
 senses = {"eyes": True, "ears": True, "mouth": True}
@@ -247,9 +248,11 @@ def look_through_webcam(question: str) -> dict:
 
 def register_face() -> dict:
     """Learn the owner's face from the webcam (needed for the intruder guard)."""
+    if not senses["eyes"]:
+        return {"ok": False, "error": "Eyes are off"}
     import cv2, numpy as np
     samples, end = [], time.time() + 10
-    while len(samples) < 15 and time.time() < end:
+    while len(samples) < 15 and time.time() < end and senses["eyes"]:
         frame = _capture()
         if frame is None:
             break
@@ -275,6 +278,8 @@ def set_sense(sense: str, on: bool) -> dict:
     if sense not in senses:
         return {"ok": False, "error": "Unknown sense"}
     senses[sense] = bool(on)
+    if sense == "ears" and on:
+        open_mic()
     return {"ok": True, sense: on}
 
 def _idle_seconds():

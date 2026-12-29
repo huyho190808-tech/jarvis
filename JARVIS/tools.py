@@ -263,7 +263,10 @@ def open_path(path: str) -> dict:
     p = Path(path)
     if not p.exists():
         return {"ok": False, "error": "Path does not exist"}
-    if p.suffix.lower() in ".exe .bat .cmd .ps1 .vbs .js .msi .scr .reg .lnk .py .pyw .jar .hta .com .url".split():
+    name = p.name.rstrip(". ")  # Windows ignores trailing dots and spaces: "a.exe." runs a.exe
+    blocked = (".exe .bat .cmd .ps1 .vbs .vbe .js .jse .wsf .wsh .msi .msp .scr .reg .lnk .py .pyw .jar .hta .com .url "
+               ".pif .cpl .msc .scf .appref-ms").split()
+    if ":" in name or "." + name.rsplit(".", 1)[-1].lower() in blocked:
         return {"ok": False, "error": "Running executable files is not allowed"}
     os.startfile(p)
     return {"ok": True}

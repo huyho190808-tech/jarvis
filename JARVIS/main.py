@@ -24,6 +24,22 @@ def system_language():
             return v
     return "en"
 
+class NoBrain:
+    """Stands in when the AI cannot start, so quick and typed commands still run."""
+    client = None
+
+    def __init__(self, why):
+        self.why, self.history = why, []
+
+    def ai(self, *a, **k):
+        raise RuntimeError(f"The AI could not start: {self.why}")
+
+    def translate(self, text, lang):
+        return text
+
+    def ask(self, **k):
+        return "", "en", "The AI could not start. Quick commands still work."
+
 class Bridge(QObject):
     message = pyqtSignal(str)
     window = pyqtSignal(str)
@@ -68,6 +84,7 @@ class Bridge(QObject):
         tools.on_pending = lambda d: self.emit("confirm", text=d or "")
         features.say = lambda m: self.submit("say", m)
         features.hud = self.window.emit
+        features.open_mic = lambda: setattr(self, "mic_on", True)
         features.submit = lambda text, reply, speak: self.submit("text", text, reply, speak)
         for f in (self.brain_loop, lambda: voice.listen_loop(self), self.data_loop, self.view_loop, skills.clip_loop, control.serve, chatreader.serve, lambda: weather.loop(lambda d: self.emit("weather", **d))):
             threading.Thread(target=f, daemon=True).start()
@@ -78,7 +95,7 @@ class Bridge(QObject):
 
     @pyqtSlot()
     def toggle_mic(self):
-        self.mic_on = not self.mic_on
+        self.mic_on = not (self.mic_on and features.senses["ears"])  # flip what is really happening
         features.senses["ears"] = True
         self.log("Microphone on" if self.mic_on else "Microphone off")
 
@@ -252,8 +269,10 @@ class Bridge(QObject):
             features.ai = self.brain.ai
         except Exception as e:
             logging.exception("init"); self.log(f"Startup error: {e}", False)
-            return
-        self.log("AI connected" if self.brain.client or control.other() else "Missing API key", bool(self.brain.client or control.other()))
+            self.brain = NoBrain(str(e))
+        else:
+            ready = bool(self.brain.client or control.other())
+            self.log("AI connected" if ready else "Missing API key", ready)
         features.start()
         threading.Thread(target=tools._installed, daemon=True).start()  # so "open ..." is instant
         if config.settings.get("lite"):  # otherwise the start animation plays its own sound
