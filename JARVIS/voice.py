@@ -147,13 +147,21 @@ def listen_loop(app):
                 rec.adjust_for_ambient_noise(mic, 0.6)
                 app.log("Microphone ready. Say 'Jarvis'.", True)
                 while True:
-                    if not (app.mic_on and features.senses["ears"]) or app.speaker.speaking or app.busy:
+                    if not (app.mic_on and features.senses["ears"]) or app.speaker.speaking:
                         time.sleep(0.1); continue
                     try:
                         audio = rec.listen(mic, timeout=1.5, phrase_time_limit=12)
                     except sr.WaitTimeoutError:
                         continue
-                    if app.speaker.speaking or app.busy or not app.mic_on:
+                    if app.speaker.speaking or not app.mic_on:
+                        continue
+                    if app.busy:  # the AI is working: only quick commands with the wake word
+                        try:
+                            text = rec.recognize_google(audio, language=app.stt_code())
+                        except Exception:
+                            continue
+                        if WAKE.search(text) and fast.match(text):
+                            app.submit("text", text)
                         continue
                     auto = config.settings["language"] == "auto" and bool(os.getenv("GEMINI_API_KEY"))
                     awake = time.time() < app.awake_until

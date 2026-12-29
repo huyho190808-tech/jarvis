@@ -42,6 +42,13 @@ def recall(keyword: str = "") -> dict:
     m = _memory()
     return {"ok": True, "notes": [n for n in m["notes"] if keyword.lower() in n.lower()][-15:], "folders": m["folders"]}
 
+def relevant_notes(text, limit=8):
+    """Notes sharing words with the request first, then the newest ones."""
+    notes, words = _memory()["notes"], lambda s: set(re.findall(r"\w{2,}", s.lower()))
+    asked = words(text or "")
+    best = sorted(range(len(notes)), key=lambda i: (len(asked & words(notes[i])), i), reverse=True)[:limit]
+    return [notes[i] for i in sorted(best)]
+
 def open_saved_folder(name: str) -> dict:
     """Open a folder saved earlier with remember_folder."""
     path = _memory()["folders"].get(name.lower())
@@ -59,6 +66,8 @@ def set_reminder(message: str, minutes: float = 0, when: str = "", open_meeting:
         due = datetime.fromisoformat(when) if when else datetime.now() + timedelta(minutes=minutes)
     except ValueError:
         return {"ok": False, "error": "when must be YYYY-MM-DDTHH:MM"}
+    if due.tzinfo:
+        due = due.astimezone().replace(tzinfo=None)
     if due <= datetime.now():
         return {"ok": False, "error": "That time is not in the future"}
     with _rem_lock:
@@ -108,10 +117,16 @@ def _events():
             pass
     return config.load("events.json", old)
 
+def _local(d):
+    """One format for every event time (local, no zone), so they sort correctly."""
+    if not isinstance(d, datetime):
+        return d.isoformat()
+    return (d.astimezone().replace(tzinfo=None) if d.tzinfo else d).isoformat(timespec="minutes")
+
 def add_event(title: str, start: str, room: str = "") -> dict:
     """Add a calendar event. start: YYYY-MM-DDTHH:MM."""
     try:
-        start = datetime.fromisoformat(start).isoformat(timespec="minutes")
+        start = _local(datetime.fromisoformat(start))
     except ValueError:
         return {"ok": False, "error": "start must be YYYY-MM-DDTHH:MM"}
     items = _events()
@@ -130,7 +145,7 @@ def view_schedule(start_date: str = "", days: int = 1) -> dict:
             import icalendar, recurring_ical_events
             cal = icalendar.Calendar.from_ical(urllib.request.urlopen(url, timeout=6).read())
             for ev in recurring_ical_events.of(cal).between(first, last):
-                out.append({"title": str(ev.get("SUMMARY", "")), "start": str(ev["DTSTART"].dt), "room": str(ev.get("LOCATION", ""))})
+                out.append({"title": str(ev.get("SUMMARY", "")), "start": _local(ev["DTSTART"].dt), "room": str(ev.get("LOCATION", ""))})
         except Exception:
             logging.exception("ics"); failed += 1
     return {"ok": True, "events": sorted(out, key=lambda e: e["start"]), "calendars_failed": failed}

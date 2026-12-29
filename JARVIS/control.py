@@ -142,7 +142,8 @@ ALL = [web_read, web_open_result, web_fill, web_click, set_radio, self_check]
 OTHERS = [("OPENAI", "chatgpt"), ("ANTHROPIC", "claude"), ("DEEPSEEK", "deepseek")]
 
 def other():
-    return next(((k, s) for k, s in OTHERS if os.getenv(k + "_API_KEY")), None)
+    found = next(((k, s) for k, s in OTHERS if os.getenv(k + "_API_KEY")), None)
+    return found or (("OLLAMA", "ollama") if os.getenv("OLLAMA_MODEL") else None)
 
 def schema(fn):
     kinds = {int: "integer", bool: "boolean", float: "number", list: "array"}
@@ -155,10 +156,13 @@ def schema(fn):
             "parameters": {"type": "object", "properties": props,
                            "required": [n for n, p in params.items() if p.default is p.empty]}}}
 
-def chat(system, history, text, functions):
+def chat(system, history, text, functions, service_id=None):
     import requests
-    name, service = other()
-    _, url, model = skills.API[service]
+    name, service = service_id or other()
+    if service == "ollama":
+        url, model = "http://127.0.0.1:11434/v1/chat/completions", os.getenv("OLLAMA_MODEL")
+    else:
+        _, url, model = skills.API[service]
     if service == "claude":
         url = "https://api.anthropic.com/v1/chat/completions"  # Anthropic's OpenAI-compatible endpoint
     by_name = {f.__name__: f for f in functions}

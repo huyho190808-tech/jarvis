@@ -3,7 +3,7 @@ import sys
 sys.coinit_flags = 2
 import base64, ctypes, io, json, locale, logging, queue, socket, threading, time
 from datetime import datetime
-import config, tools, features, voice, weather, skills, control, fast, language
+import config, tools, features, voice, weather, skills, control, fast, language, chatreader
 from orb import Orb
 
 logging.basicConfig(filename=config.DATA / "jarvis.log", encoding="utf-8", level=logging.WARNING,
@@ -52,6 +52,9 @@ class Bridge(QObject):
         return config.LANGUAGES[self.lang if chosen == "auto" else chosen][1]
 
     def submit(self, kind, data=None, reply=None, speak=True):
+        if kind == "text" and self.busy and not tools.waiting() and (cmd := fast.match(data)):
+            threading.Thread(target=self.run_fast, args=(data, cmd, reply, speak), daemon=True).start()
+            return
         self.q.put((kind, data, reply, speak))
 
     # ----- called by the HUD -----
@@ -66,7 +69,7 @@ class Bridge(QObject):
         features.say = lambda m: self.submit("say", m)
         features.hud = self.window.emit
         features.submit = lambda text, reply, speak: self.submit("text", text, reply, speak)
-        for f in (self.brain_loop, lambda: voice.listen_loop(self), self.data_loop, self.view_loop, skills.clip_loop, control.serve, lambda: weather.loop(lambda d: self.emit("weather", **d))):
+        for f in (self.brain_loop, lambda: voice.listen_loop(self), self.data_loop, self.view_loop, skills.clip_loop, control.serve, chatreader.serve, lambda: weather.loop(lambda d: self.emit("weather", **d))):
             threading.Thread(target=f, daemon=True).start()
 
     @pyqtSlot(str)
@@ -232,10 +235,12 @@ class Bridge(QObject):
             self.log("Keyboard not changed: " + r.get("note", ""), False)
             problem = "Đèn bàn phím chưa đổi được." if lang == "vi" else "The keyboard did not change."
         self.log(sentence, not problem)
+        if r.get("say"):
+            self.answer("", lang, r["say"], None, speak)
         if problem:
             self.answer("", lang, problem, None, speak)
         if reply_cb:
-            reply_cb(problem or sentence)
+            reply_cb(problem or r.get("say") or sentence)
         self.brain.history = (self.brain.history + [("user", text), ("model", problem or sentence)])[-20:]
 
     def brain_loop(self):

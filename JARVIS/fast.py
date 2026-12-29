@@ -1,6 +1,7 @@
 """Common commands run at once, without the AI. Anything not matched exactly goes to the AI as before."""
 import re, unicodedata
-import config, tools, features, voice, webapps
+import os
+import config, tools, features, voice, webapps, chatreader
 
 COLORS = {"đỏ": "red", "cam": "orange", "vàng": "yellow", "xanh lá": "green", "xanh lục": "green", "xanh dương": "blue",
           "xanh nước biển": "blue", "xanh da trời": "sky", "lục lam": "cyan", "tím": "purple", "hồng": "pink",
@@ -77,6 +78,8 @@ def match(text):
         return action, v if vi else e, lang
     is_ = lambda pattern: re.fullmatch(pattern, t)
 
+    if os.getenv("OLLAMA_MODEL") and (m := is_(r"(?:tóm tắt|đọc) tin nhắn(?: mới)?(?: (messenger|whatsapp|instagram))?|(?:summari[sz]e|read) (?:my )?(?:(messenger|whatsapp|instagram) )?messages")):
+        return reply(lambda: chatreader.local_summary(m[1] or m[2] or "", vi), "Đang tóm tắt trên máy.", "Summarising on this PC.")
     if is_(r"tắt đèn( bàn)? phím|turn off (the )?keyboard( light| backlight)?"):
         return reply(lambda: features.set_keyboard("", 0), "Đã nhận, đang tắt đèn phím.", "Turning the keyboard light off.")
     if (run := keyboard(t)):
