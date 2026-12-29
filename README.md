@@ -2,7 +2,7 @@
 
 **New here? Follow [GUIDE.md](GUIDE.md), step by step.**
 
-![HUD](docs/hud.png)
+![HUD](JARVIS/docs/hud.png)
 
 > **Early release, not yet tested on real hardware. Please read "Before you start".**
 
@@ -14,7 +14,7 @@
 
 ## Install
 1. Install [Python 3.13 or 3.12, 64-bit](https://www.python.org/downloads/windows/), including the "py launcher".
-2. On GitHub click **Code > Download ZIP**, then **Extract All** to a folder such as `C:\JARVIS`. Do not run from inside the ZIP.
+2. On GitHub click **Code > Download ZIP**, then **Extract All** to a folder such as `C:\JARVIS`. Do not run from inside the ZIP. Open the inner `JARVIS` folder, where `install.bat` is.
 3. Double-click `install.bat` and wait for **Done**. If SmartScreen appears, read the file, then choose More info > Run anyway.
 4. Get a key at https://aistudio.google.com/apikey, open `.env` in Notepad, paste it after `GEMINI_API_KEY=`, save.
 5. Double-click `run.bat`. Allow microphone and camera in Windows privacy settings.
@@ -33,12 +33,21 @@ Say "Jarvis, open Notepad" or type in the chat box, in your own language.
 | Ctrl+Alt+H or Esc | Shrink |
 | Ctrl+Alt+J / K | Full HUD / Quit |
 
+Choose your language in the **CONVERSATION** box (15 languages or Auto detect).
+
 **WEBCAM** switches the live view, **VOICE** mutes spoken replies, **LITE** reduces load. Type a city in the weather box (`auto` = by IP).
 
 ## Chat reader, alerts, local AI
 - Load the `chat_extension` folder (Chrome, Edge, Coc Coc: Developer mode > Load unpacked) for chat lists and new-message alerts from WhatsApp Web, facebook.com/messages and Instagram Direct. Keep those tabs open.
 - Alerts say only which app, never the message. Say "turn off chat alerts" to stop them.
-- Optional local AI: install [Ollama](https://ollama.com), download a model, set `OLLAMA_MODEL` in `.env`. It is a backup when Gemini fails, and "summarise my messages" then runs on your PC.
+- Optional local AI ([details](GUIDE.md#local-ai-with-ollama-optional)): install [Ollama](https://ollama.com), then in cmd:
+```
+ollama pull qwen3.5:9b
+setx OLLAMA_CONTEXT_LENGTH 16384
+```
+Restart Ollama and set `OLLAMA_MODEL=qwen3.5:9b` in `.env`. It is a backup when Gemini fails (for voice, choose a fixed language), and "summarise my messages" then runs on your PC.
+- JARVIS reads wherever you install the extensions. An existing Chrome profile is fine; with several, install them in one only ([how](GUIDE.md#which-accounts-does-jarvis-read-optional-but-recommended)).
+- The Zalo app is not supported by the chat reader ([other ways](GUIDE.md#zalo)).
 - Quick commands (volume, open, media) work while the AI is busy. Two AI requests still run one after the other.
 
 **Limits:** the chat reader is not tested on real accounts and breaks if a site changes its page. It reads the list preview only (20 chats). Alerts can be about a minute late, and Facebook's count may include other notifications. Local models are slower and less accurate, especially in Vietnamese. Spoken summaries still go to Microsoft's voice service unless fast voice works for your language.
