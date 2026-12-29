@@ -1,6 +1,6 @@
 """Common commands run at once, without the AI. Anything not matched exactly goes to the AI as before."""
 import re, unicodedata
-import config, tools, features, voice
+import config, tools, features, voice, webapps
 
 COLORS = {"đỏ": "red", "cam": "orange", "vàng": "yellow", "xanh lá": "green", "xanh lục": "green", "xanh dương": "blue",
           "xanh nước biển": "blue", "xanh da trời": "sky", "lục lam": "cyan", "tím": "purple", "hồng": "pink",
@@ -106,6 +106,9 @@ def match(text):
         return reply(lambda: voice_mode(True), "Đã bật giọng nhanh.", "Fast voice is on.")
     if is_(r"(bật )?giọng (tự nhiên|thường)|natural voice"):
         return reply(lambda: voice_mode(False), "Đã dùng giọng tự nhiên.", "Natural voice is on.")
+    if (m := is_(r"(?:mở|open) (trang web |web )?(.+?)( trên web| trên trình duyệt| in the browser)?")) and webapps.site_key(m[2]):
+        web = bool(m[1] or m[3])
+        return reply(lambda: webapps.open_site(m[2], web), f"Đang mở {m[2]}.", f"Opening {m[2]}.")
     if (m := is_(r"(?:mở|open)(?: ứng dụng| app)? (.+)")) and (hit := app(m[1])):
         return reply(lambda: tools.open_app(hit), f"Đang mở {hit}.", f"Opening {hit}.")
     return None

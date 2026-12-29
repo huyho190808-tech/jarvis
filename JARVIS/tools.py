@@ -20,6 +20,12 @@ def ps(command, timeout=10):
                        capture_output=True, encoding="utf-8", errors="ignore", timeout=timeout, creationflags=NO_WINDOW)
     return (r.stdout or "").strip()
 
+private_until = 0         # message text is still in the chat history until then
+
+def keep_private():
+    global tainted, private_until
+    tainted, private_until = True, time.time() + 600
+
 # ---------- confirmation ----------
 confirm_hook = None
 
