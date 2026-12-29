@@ -6,8 +6,6 @@
 
 > **Early release, not yet tested on real hardware. Please read "Before you start".**
 
-https://github.com/user-attachments/assets/cd6a4127-1983-4305-88bd-508fa6d8bd0a
-
 ## Before you start
 - **Windows 10 (2004 or newer) or Windows 11, 64-bit.** Windows 7/8, macOS and Linux do not work. Windows on ARM is untested.
 - You need internet, a few GB of free disk space and a free Google Gemini API key (the free quota is limited).
@@ -24,6 +22,9 @@ https://github.com/user-attachments/assets/cd6a4127-1983-4305-88bd-508fa6d8bd0a
 ## Use
 Say "Jarvis, open Notepad" or type in the chat box, in your own language.
 
+- "open Facebook / WhatsApp / Zalo": opens the installed app, otherwise the website. Add "in the browser" to force the website (Messenger is always the website).
+- "summarise my Messenger / WhatsApp / Instagram messages": needs the browser helper and a signed-in tab kept in front. It sorts real people, automatic notices and likely spam; the AI can be wrong.
+
 | Shortcut | Action |
 |---|---|
 | Ctrl+Alt+C | Chat box |
@@ -34,20 +35,30 @@ Say "Jarvis, open Notepad" or type in the chat box, in your own language.
 
 **WEBCAM** switches the live view, **VOICE** mutes spoken replies, **LITE** reduces load. Type a city in the weather box (`auto` = by IP).
 
+## Chat reader, alerts, local AI
+- Load the `chat_extension` folder (Chrome, Edge, Coc Coc: Developer mode > Load unpacked) for chat lists and new-message alerts from WhatsApp Web, facebook.com/messages and Instagram Direct. Keep those tabs open.
+- Alerts say only which app, never the message. Say "turn off chat alerts" to stop them.
+- Optional local AI: install [Ollama](https://ollama.com), download a model, set `OLLAMA_MODEL` in `.env`. It is a backup when Gemini fails, and "summarise my messages" then runs on your PC.
+- Quick commands (volume, open, media) work while the AI is busy. Two AI requests still run one after the other.
+
+**Limits:** the chat reader is not tested on real accounts and breaks if a site changes its page. It reads the list preview only (20 chats). Alerts can be about a minute late, and Facebook's count may include other notifications. Local models are slower and less accurate, especially in Vietnamese. Spoken summaries still go to Microsoft's voice service unless fast voice works for your language.
+
 ## More commands
 - **Multi-step tasks:** JARVIS shows a plan, waits for Confirm, and asks again before risky file or app actions. **STOP** cancels. Plans are written by an AI, so read them.
 - **Other AIs:** "ask Claude / ChatGPT / DeepSeek ...". With an API key in `.env` it answers directly. API use is billed separately from ChatGPT Plus or Claude Pro. Without a key the website opens and the prompt is pasted; you press Enter. Without a Gemini key, typed commands still work with another key.
 - "tidy my Downloads", "rename ... in Pictures", "find files containing ...", "delete ... to the Recycle Bin"
 - "save this layout as work", "run work", "start with Windows", "force close Chrome", "open Bluetooth settings", "show clipboard history"
 
-Clipboard history (last 20 items) stays in memory and may contain passwords; it is sent to Gemini only when you ask for it.
+Clipboard history (last 20 items) stays in memory. Text that looks like a password, key, code or card number is skipped, but this is a guess. It is sent to the AI only when you ask for it.
 
 ## Privacy and safety
 - While the mic is on, speech is sent to Google, **including speech without the wake word**.
-- Commands, email headers, and screenshots or webcam images you ask about go to Gemini. Google may use free-tier data.
+- Commands, saved notes, email headers, chat messages you ask it to summarise, and screenshots or webcam images you ask about go to the AI (Gemini by default). Google may use free-tier data.
+- Spoken replies, including message summaries, are sent to Microsoft's online voice service (edge-tts). "Fast voice" uses the Windows voice when your language is installed.
+- With Telegram set up, screenshots, webcam pictures and intruder photos travel through Telegram.
 - Weather sends your IP to ipwho.is and your location to [Open-Meteo](https://open-meteo.com) (free for non-commercial use).
 - The live screen/webcam view stays on your PC.
-- An AI controlling a PC can make mistakes. Telegram power commands run without a second confirmation.
+- An AI controlling a PC can make mistakes. Telegram shutdown, restart and sleep wait for you to send `confirm`.
 - Never share `.env` or the `data` folder.
 
 ## Troubleshooting
@@ -60,6 +71,9 @@ Clipboard history (last 20 items) stays in memory and may contain passwords; it 
 | Wrong weather city | VPNs change your IP: type your city. |
 
 Errors are logged in `data\jarvis.log`.
+
+## Tests
+`python tests/test_logic.py` checks the logic with Windows and AI services faked. It does not replace testing on a real PC.
 
 ## License
 MIT for this code. It depends on PyQt6 (GPL v3), so bundled or compiled builds must follow the GPL. A fan project, not affiliated with Marvel or Disney.

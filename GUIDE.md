@@ -46,9 +46,27 @@ Without Gemini: typing works, voice needs a fixed language (pick it in the Conve
 - Something broken? Type **check** in the chat box (works even if the AI does not) or say "Jarvis, check yourself".
 
 ## Fast commands and keyboard effects
-- These run at once without the AI (English or Vietnamese): keyboard color and effects, volume, brightness, play/pause/next, lock, and "open <exact app name>".
+- These run at once without the AI (English or Vietnamese): keyboard color and effects, volume, brightness, play/pause/next, lock, and "open <exact app name>" (also common websites such as Facebook).
 - Effects: static, breathe, color cycle, rainbow, strobe and more, for example "keyboard breathing red" or "đèn phím nhấp nháy màu xanh lá". Which effects light up depends on your keyboard.
 - Say "fast voice" (giọng nhanh) to use the Windows voice, which starts at once. Say "natural voice" (giọng tự nhiên) to switch back.
+
+## Apps, websites and messages
+- "open WhatsApp" opens the app if it is in the Start menu, otherwise the website. "open WhatsApp in the browser" forces the website.
+- "summarise my Messenger messages" (or WhatsApp, Instagram): install the browser helper below, sign in first, and keep that tab in front while it reads (about 10 seconds). Message text goes to the AI. Opening Messenger may mark the newest chat as seen.
+
+## Chat alerts and summaries [OPTIONAL]
+1. Open `chrome://extensions` > **Developer mode** > **Load unpacked** > choose the `chat_extension` folder.
+2. Sign in to WhatsApp Web, facebook.com/messages or Instagram Direct and keep the tab open (reload it once after installing).
+3. JARVIS announces new activity. Say "summarise my messages" for a summary, "turn off chat alerts" to stop.
+
+Good to know: only the chat list is read (not whole conversations), it may miss or misread things, and without a local AI the text goes to your cloud AI. After reinstalling the extension, delete the `chat_origin` line in `data\settings.json`.
+
+## Local AI [OPTIONAL]
+1. Install Ollama from https://ollama.com. It needs several GB of disk space and enough RAM.
+2. In a command window run `ollama pull <model name>` (pick a small model with tool support).
+3. Put the same name after `OLLAMA_MODEL=` in `.env` and restart JARVIS.
+
+Only the exact commands "summarise my messages" / "tóm tắt tin nhắn" (optionally naming one app) stay on your PC. Other wording may go to the cloud AI. The spoken answer may still use the online voice.
 
 ## Browser control [OPTIONAL]
 Lets JARVIS summarise pages, open the 3rd result and fill forms.
@@ -57,13 +75,15 @@ Lets JARVIS summarise pages, open the 3rd result and fill forms.
 
 **Firefox:** open `about:debugging` > This Firefox > **Load Temporary Add-on** > select `extension\manifest.json`. You must repeat this each time Firefox restarts. If it cannot read pages: `about:addons` > the helper > Permissions > allow all websites.
 
+JARVIS trusts only the first helper that connects. After reinstalling it or changing browser, quit JARVIS and delete the `extension_origin` line in `data\settings.json`.
+
 Use one browser with the helper at a time. It can read the page you are viewing when you ask, and that text goes to the AI. Do not use it on banking pages.
 
 ## Other extras [all OPTIONAL]
 - **ASUS keyboard colors:** install [G-Helper](https://github.com/seerge/g-helper/releases) and keep it running. ASUS laptops only.
 - **Offline voice:** Settings > Time & language > Speech > Add voices.
 - **Gmail:** turn on 2-Step Verification, create an app password at https://myaccount.google.com/apppasswords, put your address in `EMAIL_USER` and that password in `EMAIL_PASS`.
-- **Telegram:** message @BotFather, send `/newbot`, put the token in `TELEGRAM_BOT_TOKEN` and your chat ID in `TELEGRAM_CHAT_ID`. Anyone who gets the token is a risk; power commands run without confirmation.
+- **Telegram:** message @BotFather, send `/newbot`, put the token in `TELEGRAM_BOT_TOKEN` and your chat ID in `TELEGRAM_CHAT_ID`. Anyone who gets the token is a risk; shutdown, restart and sleep wait for you to send `confirm`.
 - **Start with Windows:** say "start with Windows".
 
 ## Small things that matter
