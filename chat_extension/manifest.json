@@ -1,4 +1,0 @@
-{"manifest_version": 3, "name": "JARVIS chat reader", "version": "1.0",
- "host_permissions": ["http://127.0.0.1:5057/*"],
- "background": {"service_worker": "background.js"},
- "content_scripts": [{"matches": ["https://web.whatsapp.com/*", "https://www.facebook.com/messages*", "https://www.instagram.com/direct/*"], "js": ["reader.js"]}]}
