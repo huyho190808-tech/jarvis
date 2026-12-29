@@ -6,6 +6,8 @@
 
 > **Early release, not yet tested on real hardware. Please read "Before you start".**
 
+https://github.com/user-attachments/assets/cd6a4127-1983-4305-88bd-508fa6d8bd0a
+
 ## Before you start
 - **Windows 10 (2004 or newer) or Windows 11, 64-bit.** Windows 7/8, macOS and Linux do not work. Windows on ARM is untested.
 - You need internet, a few GB of free disk space and a free Google Gemini API key (the free quota is limited).
