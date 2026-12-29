@@ -192,7 +192,7 @@ class Bridge(QObject):
                     time.sleep(0.5)
             except Exception:
                 logging.exception("view"); time.sleep(5)
-            time.sleep(max(0.01, (0.2 if self.lite else 0.066) - (time.time() - start)))
+            time.sleep(max(0.01, (0.2 if self.lite else 0.1) - (time.time() - start)))
 
     # ----- worker threads -----
     def answer(self, heard, lang, text, reply_cb=None, speak=True):
@@ -236,7 +236,7 @@ class Bridge(QObject):
             self.answer("", lang, problem, None, speak)
         if reply_cb:
             reply_cb(problem or sentence)
-        self.brain.history = (self.brain.history + [("user", text), ("model", problem or sentence)])[-12:]
+        self.brain.history = (self.brain.history + [("user", text), ("model", problem or sentence)])[-20:]
 
     def brain_loop(self):
         try:

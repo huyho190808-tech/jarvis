@@ -13,6 +13,13 @@ class Handler(BaseHTTPRequestHandler):
         # web pages cannot fake an extension Origin
         if not self.headers.get("Origin", "").startswith(("chrome-extension://", "moz-extension://")):
             return self.send_error(403)
+        origin = self.headers["Origin"]
+        trusted = os.getenv("EXTENSION_ORIGIN") or config.settings.get("extension_origin")
+        if not trusted:
+            config.set_setting("extension_origin", origin)
+        elif origin != trusted:
+            logging.warning("rejected extension %s", origin)
+            return self.send_error(403)
         global last_seen
         last_seen = time.time()
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
@@ -161,7 +168,7 @@ def chat(system, history, text, functions):
     for _ in range(15):
         r = requests.post(url, headers={"Authorization": f"Bearer {os.getenv(name + '_API_KEY')}"}, timeout=90,
                           json={"model": os.getenv(name + "_MODEL") or model, "messages": msgs,
-                                "tools": [schema(f) for f in functions]})
+                                **({"tools": [schema(f) for f in functions]} if functions else {})})
         r.raise_for_status()
         m = r.json()["choices"][0]["message"]
         if not m.get("tool_calls"):

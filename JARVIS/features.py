@@ -334,6 +334,10 @@ def _ghelper(changes):
     if not os.path.exists(exe):
         ghelper_error = "G-Helper is not running, or runs as administrator"
         return False  # never close G-Helper if it cannot be restarted
+    with open(cfg, encoding="utf-8") as f:
+        current = json.load(f)
+    if running and all(current.get(k) == v for k, v in changes.items()):
+        return True  # nothing changes: no need to restart G-Helper
     try:
         for p in running:
             p.kill()
@@ -573,7 +577,10 @@ def telegram_command(text):
     elif cmd in ("/blind", "/unblind", "/deaf", "/undeaf", "/mute", "/unmute"):
         sense = {"blind": "eyes", "deaf": "ears", "mute": "mouth"}[cmd[1:].removeprefix("un")]
         telegram_text(set_sense(sense, cmd.startswith("/un")))
-    elif cmd in ("/lock", "/sleep", "/shutdown", "/restart", "/cancel_power"):
+    elif cmd in ("/sleep", "/shutdown", "/restart"):
+        tools.power(cmd[1:])
+        telegram_text(f"Send 'confirm' within 90 seconds to {cmd[1:]}, or 'cancel'.")
+    elif cmd in ("/lock", "/cancel_power"):
         telegram_text(tools.power_now(cmd[1:].replace("cancel_power", "cancel")))
     elif cmd in ("/turbo", "/silent"):
         telegram_text(set_fan(cmd[1:]))

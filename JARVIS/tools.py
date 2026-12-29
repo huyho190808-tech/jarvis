@@ -20,11 +20,11 @@ def ps(command, timeout=10):
                        capture_output=True, encoding="utf-8", errors="ignore", timeout=timeout, creationflags=NO_WINDOW)
     return (r.stdout or "").strip()
 
-private_until = 0         # message text is still in the chat history until then
+private_now = False       # this request read private message text
 
 def keep_private():
-    global tainted, private_until
-    tainted, private_until = True, time.time() + 600
+    global tainted, private_now
+    tainted = private_now = True
 
 # ---------- confirmation ----------
 confirm_hook = None
@@ -373,8 +373,8 @@ def read_log() -> dict:
     return {"ok": True, "log": f.read_text("utf-8", "ignore")[-3000:] if f.exists() else ""}
 
 def read_own_code(file: str, function: str = "") -> dict:
-    """Read Jarvis source. file: main.py, brain.py, voice.py, tools.py, features.py or config.py."""
-    if file not in ("main.py", "brain.py", "voice.py", "tools.py", "features.py", "config.py"):
+    """Read Jarvis source. file: any .py file of Jarvis, such as control.py or webapps.py."""
+    if Path(file).name != file or not file.endswith(".py") or not (config.BASE / file).is_file():
         return {"ok": False, "error": "Not a Jarvis source file"}
     s = (config.BASE / file).read_text("utf-8")
     if function:

@@ -1,5 +1,5 @@
 """Plans, AI services, files, routines and system actions."""
-import os, sys, threading, time, webbrowser
+import os, re, sys, threading, time, webbrowser
 from collections import deque
 from pathlib import Path
 import requests
@@ -148,12 +148,17 @@ def open_radio_settings(which: str = "wifi") -> dict:
     os.startfile("ms-settings:bluetooth" if "blue" in which.lower() else "ms-settings:network-wifi")
     return {"ok": True, "note": "Settings page opened, nothing was switched"}
 
+def quiet_python():
+    """pythonw.exe starts without a console window."""
+    w = Path(sys.executable).with_name("pythonw.exe")
+    return w if w.exists() else sys.executable
+
 def set_autostart(on: bool) -> dict:
     """Start JARVIS automatically when Windows starts, or stop doing so."""
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_SET_VALUE) as k:
         if on:
-            winreg.SetValueEx(k, "JARVIS", 0, winreg.REG_SZ, f'"{sys.executable}" "{config.BASE / "main.py"}"')
+            winreg.SetValueEx(k, "JARVIS", 0, winreg.REG_SZ, f'"{quiet_python()}" "{config.BASE / "main.py"}"')
         else:
             try:
                 winreg.DeleteValue(k, "JARVIS")
@@ -199,11 +204,25 @@ def clipboard_history() -> dict:
     tools.tainted = True
     return {"ok": True, "items": [c[:300] for c in clips]}
 
+def looks_secret(t):
+    """Guess at passwords, keys, one-time codes and card numbers."""
+    t = t.strip()
+    if re.search(r"sk-[\w-]{16}|AIza[\w-]{30}|gh[pousr]_\w{30}|PRIVATE KEY|\b\d{8,10}:[\w-]{30}|(password|mật khẩu|otp)\s*[:=]", t, re.I):
+        return True
+    if re.fullmatch(r"\d{4,8}|(\d[ -]?){13,19}", t):
+        return True
+    if " " in t or "\n" in t or not 8 <= len(t) <= 128 or re.match(r"https?://|www\.|[A-Za-z]:\\", t):
+        return False
+    return sum(bool(re.search(p, t)) for p in (r"[a-z]", r"[A-Z]", r"\d", r"[^\w]")) >= 3
+
 def clip_loop():
     import pyperclip
     while True:
         try:
-            t = pyperclip.paste()
+            # password managers mark their copies with this format
+            private = tools.u32.IsClipboardFormatAvailable(tools.u32.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"))
+            t = "" if private else pyperclip.paste()
+            t = "" if looks_secret(t) else t
             if t and (not clips or clips[0] != t):
                 clips.appendleft(t[:5000])
         except Exception:
