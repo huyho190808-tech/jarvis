@@ -3,10 +3,10 @@ winrt-runtime
 winrt-Windows.Devices.Radios
 winrt-Windows.Foundation
 winrt-Windows.Foundation.Collections
-PyQt6>=6.9,<6.13
-PyQt6-Qt6>=6.9,<6.13
-PyQt6-WebEngine>=6.9,<6.13
-PyQt6-WebEngine-Qt6>=6.9,<6.13
+PyQt6>=6.11,<6.12
+PyQt6-Qt6>=6.11,<6.12
+PyQt6-WebEngine>=6.11,<6.12
+PyQt6-WebEngine-Qt6>=6.11,<6.12
 google-genai>=3.0,<4
 edge-tts>=7.4,<8
 SpeechRecognition

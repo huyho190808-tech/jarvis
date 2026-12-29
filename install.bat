@@ -7,6 +7,7 @@ if not defined PY (echo ERROR: 64-bit Python 3.12 or 3.13 is required from pytho
 %PY% -m venv .venv || goto fail
 .venv\Scripts\python -m pip install --upgrade pip || goto fail
 .venv\Scripts\python -m pip install -r requirements.txt || goto fail
+.venv\Scripts\python -c "from PyQt6 import QtWebEngineWidgets" || goto fail
 if not exist .env copy .env.example .env
 echo Done. Put your GEMINI_API_KEY in .env, then double-click run.bat
 pause
