@@ -54,7 +54,7 @@ Without Gemini: typing works, voice needs a fixed language (pick it in the Conve
 
 ## Apps, websites and messages
 - "open WhatsApp" opens the app if it is in the Start menu, otherwise the website. "open WhatsApp in the browser" forces the website.
-- "summarise my Messenger messages" (or WhatsApp, Instagram): install the browser helper below, sign in first, and keep that tab in front while it reads (about 10 seconds). Message text goes to the AI. Opening Messenger may mark the newest chat as seen.
+- "summarise my Messenger messages" (or WhatsApp, Instagram; Zalo Web too with Ollama): install the browser helper below, sign in first, and keep that tab in front while it reads (about 10 seconds). Message text goes to the AI. Opening Messenger may mark the newest chat as seen.
 
 ## Which accounts does JARVIS read? [OPTIONAL but recommended]
 **Note: JARVIS reads wherever you install the extensions.** It has no accounts of its own.
@@ -69,10 +69,10 @@ You can use a Chrome profile you already have, where you are signed in. Or, to k
 
 ## Chat alerts and summaries [OPTIONAL]
 1. Open `chrome://extensions` > **Developer mode** > **Load unpacked** > choose the `chat_extension` folder.
-2. Sign in to WhatsApp Web, facebook.com/messages or Instagram Direct and keep the tab open (reload it once after installing).
-3. JARVIS announces new activity. Say "summarise my messages" for a summary, "turn off chat alerts" to stop.
+2. Sign in to WhatsApp Web, chat.zalo.me, facebook.com/messages or Instagram Direct and keep the tab open (reload it once after installing).
+3. JARVIS announces new messages, with the sender and the preview line, shown and spoken. Say "summarise my messages" for a summary, "turn off chat alerts" to stop.
 
-Good to know: only the chat list is read (not whole conversations), it may miss or misread things, and without a local AI the text goes to your cloud AI. After reinstalling the extension, delete the `chat_origin` line in `data\settings.json`.
+Good to know: alerts and summaries use only the chat list. A conversation is opened only when you ask and confirm (see "Read and send messages"). It may miss or misread things, and in summaries without a local AI the text goes to your cloud AI. After reinstalling the extension, delete the `chat_origin` line in `data\settings.json`.
 
 ## Local AI with Ollama [OPTIONAL]
 Recommended with 16 GB of RAM or more. Keep your Gemini key: Gemini stays the main AI, Ollama is the backup and summarises messages on your PC.
@@ -100,12 +100,26 @@ The **CONTEXT** column should show 16384.
 
 Typing just `ollama` opens a menu you do not need: press **Esc** to leave it.
 
-Only the exact commands "summarise my messages" / "tóm tắt tin nhắn" (optionally naming messenger, whatsapp or instagram) stay on your PC. Other wording may go to the cloud AI. Local AI cannot look at the screen. The spoken answer may still use the online voice.
+Only the exact commands "summarise my messages" / "tóm tắt tin nhắn" (optionally naming messenger, whatsapp, instagram or zalo) stay on your PC. Other wording may go to the cloud AI. Local AI cannot look at the screen. The spoken answer may still use the online voice.
 
 ## Zalo
-"open Zalo" opens the installed app; "open Zalo in the browser" opens the website. The chat reader does not support Zalo. Two ways to try (not tested yet):
+"open Zalo" opens the installed app; "open Zalo in the browser" opens the website. The chat reader works with **Zalo Web** (chat.zalo.me), **not the Zalo app**. Ways to try (not tested yet):
 - **App:** show the chats on screen, press Esc to shrink JARVIS, then type "look at my screen and summarise my Zalo messages". Needs a Gemini key; the screenshot is sent to Google.
-- **Web:** sign in to https://chat.zalo.me with the browser helper installed, keep the tab in front, type "read my Zalo inbox". The text goes to the AI.
+- **Web (recommended):** sign in to https://chat.zalo.me with `chat_extension` installed, then see "Read and send messages" below.
+
+## Read and send messages [OPTIONAL, new and not tested on real accounts]
+Needs the chat reader extension (reload it in `chrome://extensions` after updating) in the Chrome profile named in `CHROME_PROFILE`.
+
+- "check tin nhắn của Mẹ trên zalo" opens that chat and reads the last messages, after you say **ok**. The other person may see it as read.
+- "nhắn cho Mẹ trên zalo là tối nay con về muộn": JARVIS writes the message and puts it in the chat box. **ok** sends it, **cancel** leaves it there. Needs an AI key.
+- "gửi mail cho ten@example.com xin nghỉ học thứ sáu": opens a Gmail draft. **ok** sends it.
+- New messages are announced from the chat list without opening the chat.
+
+Confirm words: ok, oke, okay, làm đi, gửi đi, được rồi, đồng ý, xác nhận. Anyone near the microphone can say them.
+Chat text is not given to the chat AI, but reading it aloud uses the online voice (Microsoft). Press VOICE to turn speech off.
+
+## Always open the same Chrome profile [OPTIONAL]
+In the right Chrome window go to `chrome://version`, copy the last part of **Profile Path** (`Default`, `Profile 1`, ...), set `CHROME_PROFILE=` to it in `.env`, restart JARVIS.
 
 ## Browser control [OPTIONAL]
 Lets JARVIS summarise pages, open the 3rd result and fill forms.
