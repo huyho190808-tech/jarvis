@@ -75,6 +75,8 @@ def windows():
     return out
 
 def _activate(h):
+    if u32.GetForegroundWindow() == h and not u32.IsIconic(h):
+        return True  # tapping Alt here would move the keyboard to the browser's menu
     if u32.IsIconic(h):
         u32.ShowWindow(h, 9)
     u32.keybd_event(0x12, 0, 0, 0); u32.SetForegroundWindow(h); u32.keybd_event(0x12, 0, 2, 0)
@@ -161,9 +163,15 @@ def open_app(name: str) -> dict:
     return go()
 
 # ---------- web and links ----------
+def gmail_account():
+    """The Gmail address to use, from EMAIL_USER. "" if not set."""
+    user = os.getenv("EMAIL_USER", "").strip().lower()
+    return user if "@" in user else ""
+
 def chrome_profile_open(url):
     """Open url in the Chrome profile named by CHROME_PROFILE. False if that is not set or Chrome is not found."""
-    profile = os.getenv("CHROME_PROFILE", "").strip()
+    mail = url.startswith("https://mail.google.com")
+    profile = (mail and os.getenv("GMAIL_PROFILE", "").strip()) or os.getenv("CHROME_PROFILE", "").strip()
     if not profile:
         return False
     for var in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
@@ -180,6 +188,10 @@ def open_url(url: str) -> dict:
     """Open an http/https address in the chosen Chrome profile, or the default browser."""
     if not url.startswith(("http://", "https://")):
         return {"ok": False, "error": "Only http/https"}
+    if url.startswith("https://mail.google.com") and gmail_account():  # which of the signed-in accounts
+        p = urllib.parse.urlsplit(url)
+        query = "authuser=" + urllib.parse.quote(gmail_account()) + ("&" + p.query if p.query else "")
+        url = urllib.parse.urlunsplit((p.scheme, p.netloc, p.path or "/", query, p.fragment))
     return {"ok": chrome_profile_open(url) or webbrowser.open(url)}
 
 def web_search(query: str) -> dict:
@@ -307,6 +319,8 @@ def press_keys(keys: str) -> dict:
     if (why := _blocked(h)):
         return {"ok": False, "error": why}
     if k == "enter":
+        if re.search(r"messenger|facebook|instagram|zalo|gmail", _title(h), re.I):
+            return {"ok": False, "error": "Do not send messages with Enter. Call draft_message or draft_email; the user's 'ok' sends it."}
         def go():
             if not _activate(h):
                 return {"ok": False, "error": "Could not return to the window"}

@@ -25,11 +25,17 @@ def ask_page(site, task, timeout=10):
     with _lock:
         _next[0] += 1
         task = {**task, "id": _next[0]}
+        if site == "gmail" and tools.gmail_account():
+            task["account"] = tools.gmail_account()  # the page refuses a tab of another account
         _tasks[site] = task
         done = _results[task["id"]] = queue.Queue()
     try:
-        return done.get(timeout=timeout)
+        answer = done.get(timeout=timeout)
+        if not answer.get("ok") and task["kind"] != "ping":
+            logging.warning("%s %s failed: %s", site, task["kind"], answer.get("error") or answer)
+        return answer
     except queue.Empty:
+        logging.warning("%s %s: no answer", site, task["kind"])
         return {"ok": False, "error": why_silent(site)}
     finally:
         with _lock:

@@ -34,9 +34,13 @@ def _browser_title(title, word):
 def _window(word):
     return next((h for h, title in tools.windows() if _browser_title(title, word)), None)
 
+def _word(site):
+    """What the browser title of this site's window contains. For Gmail: the chosen address."""
+    return (site == "gmail" and tools.gmail_account()) or LISTS[site][1]
+
 def _show(site):
     """Bring the site's browser tab up and wait for the extension in it."""
-    url, word = LISTS[site]
+    url, word = LISTS[site][0], _word(site)
     features.hud("mini")
     h = _window(word)
     if h:
@@ -48,7 +52,7 @@ def _show(site):
     return chatreader.ask_page(site, {"kind": "ping"}, 25)
 
 def _in_front(site):
-    return _browser_title(tools._title(tools.u32.GetForegroundWindow()), SITES[site][1])
+    return _browser_title(tools._title(tools.u32.GetForegroundWindow()), _word(site))
 
 def inbox(site):
     """The chat or mail list of one site: {"ok", "rows", "items"}. Opens the tab if needed."""
@@ -124,8 +128,14 @@ def _send(site, name, text, single=False):
     if not (r := _show(site)).get("ok"):
         return r
     r = chatreader.ask_page(site, {"kind": "check", "name": name, "text": text, "single": single}, 15)
-    if not r.get("ok") or not _in_front(site):
-        return {"ok": False, "error": r.get("error") or t("Không đúng cửa sổ nên chưa gửi.", "Wrong window, nothing sent.")}
+    no_keyboard = r.get("error", "").startswith("Click inside") or (r.get("ok") and not _in_front(site))
+    if no_keyboard:  # keep waiting, so the next "ok" tries again
+        _ask_send(site, name, text, name, single)
+        again = t("Chưa gửi vì trình duyệt chưa nhận bàn phím. Ngài bấm vào ô chat rồi nói ok.",
+                  "Not sent: the browser does not have the keyboard. Click the chat box, then say ok.")
+        return {"ok": False, "error": again, "say": again}
+    if not r.get("ok"):
+        return r
     import pyautogui
     pyautogui.hotkey(*(("ctrl", "enter") if site == "gmail" else ("enter",))); time.sleep(2)
     r = chatreader.ask_page(site, {"kind": "sent", "text": text}, 10)
@@ -150,10 +160,11 @@ def draft_message(service: str, person: str, text: str) -> dict:
         return r
     kind = r.get("chat")
     single = kind != "group"
-    r = chatreader.ask_page(site, {"kind": "focus", "name": name, "single": single}, 10)
+    r = chatreader.ask_page(site, {"kind": "focus", "name": name, "text": text, "single": single}, 10)
     if not r.get("ok") or not _in_front(site):
         return {"ok": False, "error": r.get("error") or "The chat window was not in front"}
-    _paste(text)
+    if not r.get("typed"):  # the same draft may still be there from an earlier try
+        _paste(text)
     r = chatreader.ask_page(site, {"kind": "check", "name": name, "text": text, "single": single}, 15)
     if not r.get("ok"):
         return r
