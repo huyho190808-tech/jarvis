@@ -46,7 +46,7 @@ def _new_message(before, items):
     old = dict(before)
     for i, (name, preview) in enumerate(items[:5]):
         changed = old[name] != preview if name in old else i == 0 and bool(before)
-        if changed and preview and not preview.startswith(("Bạn:", "Bạn đã", "You:", "You ")):
+        if changed and preview and "chưa đồng bộ" not in preview and not preview.startswith(("Bạn:", "Bạn đã", "You:", "You ")):
             return name, preview
 
 def update(data):

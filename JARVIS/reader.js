@@ -27,10 +27,18 @@ const chatLines = e => { const l = linesOf(e); return l.length > 2 && /^\d{1,2}\
 const linesOf = e => textOf(e).split("\n")
   .map(s => s.trim().replace(/\s*·\s*\d+\s*(giây|phút|giờ|ngày|tuần|s|m|h|d|w)( trước)?$/i, "").trim()).filter(s => s && !TIME.test(s) && !STATUS.test(s.normalize("NFC")));
 
+// One element per chat: the selectors can also match parts inside a row, which looked like several people.
+function rowsOf(doc, host) {
+  const [site, selector] = SITES[host];
+  let all = site === "zalo" ? [...doc.querySelectorAll(".msg-item")] : [];
+  if (!all.length) all = [...doc.querySelectorAll(selector)];
+  return all.filter(e => !all.some(o => o !== e && o.contains && o.contains(e)));
+}
+
 function readChats(doc, host, path) {
   const [site, selector] = SITES[host] || [];
   if (!selector || (site === "messenger" && !path.startsWith("/messages")) || (site === "instagram" && !path.startsWith("/direct"))) return null;
-  const found = [...doc.querySelectorAll(selector)].slice(0, 20);
+  const found = rowsOf(doc, host).slice(0, 20);
   const rows = found.map(e => textOf(e).replace(/\s+/g, " ").trim().slice(0, 200)).filter(Boolean);
   const items = found.map(chatLines).filter(l => l.length).map(l => [l[0], l.slice(1).join(" ").slice(0, 160)]);
   const count = /^\((\d+)\+?\)/.exec(doc.title);
@@ -60,7 +68,7 @@ async function run(doc, host, task, pause = 2000) {
   if (task.kind === "open") {
     let rows = [];
     for (let i = 0; i < 10 && !rows.length; i++) {
-      rows = [...doc.querySelectorAll(selector)].map(e => [e, linesOf(e)[0] || ""]).filter(r => r[1]);
+      rows = rowsOf(doc, host).map(e => [e, linesOf(e)[0] || ""]).filter(r => r[1]);
       if (!rows.length) await wait(pause / 2);
     }
     if (!rows.length) return {ok: false, error: "Could not find the chat list on this page"};
