@@ -167,17 +167,21 @@ def import_calendar_from_screen() -> dict:
     return {"ok": saved > 0, "saved": saved, "found": items[:20], "error": "" if saved else "No event could be saved"}
 
 # ---------- mail ----------
-def read_gmail(unread_only: bool = True, count: int = 3) -> dict:
-    """Read sender and subject of recent Gmail messages. Summarise them in the user's language."""
+def read_gmail(unread_only: bool = True, count: int = 5) -> dict:
+    """Read sender and subject of recent Gmail messages, unread_only=false for all. Summarise them in the user's language."""
     user, password = os.getenv("EMAIL_USER"), os.getenv("EMAIL_PASS")
-    if not user or not password:
-        return {"ok": False, "error": "Set EMAIL_USER and EMAIL_PASS (Gmail app password) in .env"}
+    if not user or not password:  # no app password: read the list from the Gmail tab instead
+        import webapps
+        return webapps.read_inbox("gmail")
     with imaplib.IMAP4_SSL("imap.gmail.com", timeout=10) as mail:
-        mail.login(user, password)
+        try:
+            mail.login(user, password)
+        except imaplib.IMAP4.error:
+            return {"ok": False, "error": "Gmail refused the sign-in. EMAIL_PASS must be an app password."}
         mail.select("INBOX", readonly=True)
         ids = mail.search(None, "UNSEEN" if unread_only else "ALL")[1][0].split()
         out = []
-        for i in reversed(ids[-max(1, min(10, count)):]):
+        for i in reversed(ids[-max(1, min(20, count)):]):
             raw = mail.fetch(i, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT LIST-UNSUBSCRIBE PRECEDENCE AUTO-SUBMITTED)])")[1][0][1]
             msg = email.message_from_bytes(raw)
             def clean(h):

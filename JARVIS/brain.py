@@ -17,6 +17,7 @@ To write to someone, expand the user's points into a complete, polite message in
 for email call draft_email with 'Dear <name>,' first and 'Best regards,' last. Add no facts the user did not give. No plan needed.
 To read one chat call read_chat. For a group chat pass person as "nhóm <name>". Only the user can confirm.
 Zalo (web), Messenger and Instagram ARE supported by these two tools: never say otherwise, call the tool and report its result.
+To see or summarise a whole inbox ("mess", "ig", Zalo, WhatsApp) call read_inbox; for mail call read_gmail.
 Reading inboxes needs no plan, and a message summary may be longer than the sentence limit.
 Current local time: {now}.
 Format of every reply:

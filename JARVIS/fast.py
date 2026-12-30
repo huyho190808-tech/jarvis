@@ -70,6 +70,31 @@ def voice_mode(fast_on):
     config.set_setting("fast_voice", fast_on)
     return {"ok": True}
 
+SITE = r"(messenger|mess|facebook|fb|face|instagram|insta|ig|zalo|whatsapp|gmail|mail|email)"
+READ = r"(check|kiểm tra|đọc|xem|tóm tắt|read|summari[sz]e)"
+
+def messages(t, vi):
+    """(action, Vietnamese sentence, English sentence) for reading messages, or None."""
+    local = bool(os.getenv("OLLAMA_MODEL"))
+    person = site = None
+    if (m := re.fullmatch(rf"{READ} (?:tin nhắn (?:của|từ|với)|(?:my )?(?:messages|chat) (?:from|with)) (.+?)(?: (?:trên|bên|on) {SITE})?", t)):
+        verb, person, site = m[1], m[2], m[3] or ""
+        if not re.fullmatch(SITE, person):
+            summary = verb.startswith(("tóm", "summari"))
+            return (lambda: messaging.read_chat(person, site, summary)), "Chờ Ngài xác nhận.", "Waiting for your confirmation."
+        verb, site = m[1], person  # "tin nhắn của instagram" is the whole inbox
+    else:
+        m = (re.fullmatch(rf"{READ}(?: các)? (?:tin nhắn|hộp thư)(?: mới)?(?: (?:(?:trên|bên|của|ở) )?{SITE})?", t)
+             or re.fullmatch(rf"{READ} (?:my )?(?:new )?(?:{SITE} )?(?:messages|inbox|emails)", t)
+             or re.fullmatch(rf"(check|kiểm tra|đọc|tóm tắt) {SITE}", t))
+        if not m:
+            return None
+        site = m[2]
+    if not local:  # the cloud AI sorts the list (read_inbox), as before
+        return None
+    key = messaging.site_name(site or "")
+    return (lambda: chatreader.local_summary(key, vi)), "Đang tóm tắt trên máy.", "Summarising on this PC."
+
 def match(text):
     """(action, sentence to say, language) or None."""
     t = clean(text)
@@ -80,10 +105,8 @@ def match(text):
         return action, v if vi else e, lang
     is_ = lambda pattern: re.fullmatch(pattern, t)
 
-    if (m := is_(r"(?:check|kiểm tra|đọc|xem) tin nhắn (?:của|từ) (.+?)(?: (?:trên|bên) (zalo|messenger|mess|facebook|fb|face|instagram|insta|ig))?")):
-        return reply(lambda: messaging.read_chat(m[1], m[2] or ""), "Chờ Ngài xác nhận.", "Waiting for your confirmation.")
-    if os.getenv("OLLAMA_MODEL") and (m := is_(r"(?:tóm tắt|đọc) tin nhắn(?: mới)?(?: (messenger|whatsapp|instagram|zalo))?|(?:summari[sz]e|read) (?:my )?(?:(messenger|whatsapp|instagram|zalo) )?messages")):
-        return reply(lambda: chatreader.local_summary(m[1] or m[2] or "", vi), "Đang tóm tắt trên máy.", "Summarising on this PC.")
+    if (found := messages(t, vi)):
+        return reply(*found)
     if is_(r"tắt đèn( bàn)? phím|turn off (the )?keyboard( light| backlight)?"):
         return reply(lambda: features.set_keyboard("", 0), "Đã nhận, đang tắt đèn phím.", "Turning the keyboard light off.")
     if (run := keyboard(t)):

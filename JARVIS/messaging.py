@@ -1,13 +1,14 @@
 """Read one chat and draft messages in the browser. Nothing is read or sent until the user confirms.
 Chat text is shown and spoken by JARVIS itself; it is never given to the AI."""
-import time, unicodedata, urllib.parse
+import logging, os, time, unicodedata, urllib.parse
 import config, tools, features, chatreader
 
 SITES = {"zalo": ("https://chat.zalo.me/", "zalo"), "messenger": ("https://www.facebook.com/messages", "messenger"),
          "instagram": ("https://www.instagram.com/direct/inbox/", "instagram"),
          "gmail": ("https://mail.google.com/", "mail")}
+LISTS = {**SITES, "whatsapp": ("https://web.whatsapp.com/", "whatsapp")}  # sites whose list can be read
 NOTES = {}  # confirmation description -> what to say if the user cancels
-ALIASES = {"mess": "messenger", "facebook": "messenger", "fb": "messenger", "face": "messenger", "ig": "instagram", "insta": "instagram"}
+ALIASES = {"mail": "gmail", "email": "gmail", "mess": "messenger", "facebook": "messenger", "fb": "messenger", "face": "messenger", "ig": "instagram", "insta": "instagram"}
 
 def site_name(service):
     s = str(service).lower().strip()
@@ -28,14 +29,14 @@ def norm(s):
 
 def _browser_title(title, word):
     title = title.lower()  # never the Zalo desktop app or another program with the same word
-    return word in title and any(b in title for b in ("chrome", "edge", "cốc cốc", "coc coc"))
+    return word in title and any(b in title for b in ("chrome", "edge", "cốc cốc", "coc coc", "brave", "opera"))
 
 def _window(word):
     return next((h for h, title in tools.windows() if _browser_title(title, word)), None)
 
 def _show(site):
     """Bring the site's browser tab up and wait for the extension in it."""
-    url, word = SITES[site]
+    url, word = LISTS[site]
     features.hud("mini")
     h = _window(word)
     if h:
@@ -48,6 +49,20 @@ def _show(site):
 
 def _in_front(site):
     return _browser_title(tools._title(tools.u32.GetForegroundWindow()), SITES[site][1])
+
+def inbox(site):
+    """The chat or mail list of one site: {"ok", "rows", "items"}. Opens the tab if needed."""
+    site = site_name(site)
+    if site not in LISTS:
+        return {"ok": False, "error": "Unknown service"}
+    if (seen := chatreader.snapshot(site)):
+        return {"ok": True, "rows": seen["rows"], "items": seen["items"]}
+    if not (r := _show(site)).get("ok"):
+        return r
+    r = chatreader.ask_page(site, {"kind": "list"}, 15)
+    if r.get("ok") and site != "gmail":  # mail is not kept
+        chatreader.latest[site] = {"rows": r["rows"], "items": [tuple(i) for i in r["items"]], "unread": 0, "time": time.time()}
+    return r
 
 def _find(site, person, any_kind=False):
     if site == "gmail" or site not in SITES:
@@ -62,7 +77,7 @@ def _find(site, person, any_kind=False):
         r = {"ok": False, "error": t("Có nhiều người trùng tên: ", "Several chats match: ") + ", ".join(r["choices"])}
     return (r.get("name"), r) if r.get("ok") else (None, r)
 
-def read_now(site, person, any_kind=False):
+def read_now(site, person, any_kind=False, summary=False):
     """Runs only after the user's confirmation. any_kind: person is a full name taken from the chat list."""
     name, r = _find(site, person, any_kind)
     if not name:
@@ -73,14 +88,25 @@ def read_now(site, person, any_kind=False):
         return r
     lines = [m for m in r["messages"] if m][-8:]
     who = name + label(kind)
-    return {"ok": True, "say": t(f"Tin nhắn gần đây với {who}:\n", f"Recent messages with {who}:\n") + "\n".join(lines)}
+    note = ""
+    if summary:
+        if os.getenv("OLLAMA_MODEL"):
+            try:
+                short = chatreader.ollama("Summarise this chat: what it is about and what needs a reply.", lines, vi())
+                return {"ok": True, "say": t(f"Tóm tắt đoạn chat với {who}:\n", f"Summary of the chat with {who}:\n") + short}
+            except Exception:
+                logging.exception("chat summary")
+        note = t("Chưa dùng được AI trên máy (Ollama) nên đây là nguyên văn.\n", "No local AI (Ollama), so here is the text.\n")
+    return {"ok": True, "say": note + t(f"Tin nhắn gần đây với {who}:\n", f"Recent messages with {who}:\n") + "\n".join(lines)}
 
-def read_chat(person: str, service: str = "") -> dict:
-    """Read the recent messages of one person's chat. service: zalo, messenger or instagram. For a group chat, person is "nhóm <name>". Waits for the user's confirmation."""
+def read_chat(person: str, service: str = "", summary: bool = False) -> dict:
+    """Read the recent messages of one person's chat. service: zalo, messenger or instagram. For a group chat, person is "nhóm <name>". summary=true to summarise it on this PC. Waits for the user's confirmation."""
     site = site_name(service) or chatreader.site_of(person)
     if site not in SITES or site == "gmail":
-        return {"ok": False, "error": t("Ngài muốn xem trên Zalo, Messenger hay Instagram?", "Zalo, Messenger or Instagram?")}
-    return tools.ask_confirm(f"open and read the chat with {person} on {site}", lambda: read_now(site, person))
+        ask = t("Ngài muốn xem trên Zalo, Messenger hay Instagram?", "Zalo, Messenger or Instagram?")
+        return {"ok": False, "error": ask, "say": ask}
+    verb = "summarise" if summary else "read"
+    return tools.ask_confirm(f"open and {verb} the chat with {person} on {site}", lambda: read_now(site, person, summary=summary))
 
 def _paste(text):
     import pyperclip, pyautogui

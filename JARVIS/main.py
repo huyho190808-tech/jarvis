@@ -261,7 +261,8 @@ class Bridge(QObject):
             problem = "Cần Ngài xác nhận." if lang == "vi" else "Please confirm."
         elif not r.get("ok"):
             self.log(str(r.get("error", "")), False)  # tool errors are English: shown, not read aloud
-            problem = "Không thực hiện được, thưa Ngài." if lang == "vi" else "That did not work, sir."
+            if not r.get("say"):
+                problem = "Không thực hiện được, thưa Ngài." if lang == "vi" else "That did not work, sir."
         elif r.get("keyboard_changed") is False:
             self.log("Keyboard not changed: " + r.get("note", ""), False)
             problem = "Đèn bàn phím chưa đổi được." if lang == "vi" else "The keyboard did not change."
