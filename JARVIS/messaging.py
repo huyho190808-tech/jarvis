@@ -144,11 +144,20 @@ def call_contact(person: str, service: str = "", video: bool = False) -> dict:
         if not name:
             return r
         r = chatreader.ask_page(site, {"kind": "call", "name": name, "video": video, "single": r.get("chat") != "group"}, 15)
+        if r.get("error", "").startswith("Click inside") or (r.get("ok") and not _in_front(site)):
+            ask()  # keep waiting, so the next "ok" tries again
+            again = t("Chưa gọi vì trình duyệt chưa nhận bàn phím. Ngài bấm vào trang chat rồi nói ok.",
+                      "Not called: the browser does not have the keyboard. Click the chat page, then say ok.")
+            return {"ok": False, "error": again, "say": again}
         if not r.get("ok"):
             return r
-        return {"ok": True, "say": t(f"Đã bấm nút gọi {name}. Ngài xem cửa sổ cuộc gọi.", f"I pressed the call button for {name}. Check the call window.")}
+        import pyautogui
+        pyautogui.press("enter")  # a real key press, so the browser lets the call window open
+        return {"ok": True, "say": t(f"Đã nhấn nút gọi {name}. Nếu không thấy cửa sổ cuộc gọi, Ngài cho phép pop-up cho trang này.",
+                                     f"I pressed the call button for {name}. If no call window appears, allow pop-ups for this site.")}
     kind = "video call" if video else "call"
-    return tools.ask_confirm(f"{kind} {person} on {site}", go)
+    ask = lambda: tools.ask_confirm(f"{kind} {person} on {site}", go)
+    return ask()
 
 def _paste(text):
     import pyperclip, pyautogui
