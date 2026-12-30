@@ -188,3 +188,13 @@ send("a"); send("Bản nháp: chào"); assert not shown
 send("đi ăn không"); assert len(shown) == 1 and not tools.waiting()
 assert fast.match("tắt thông báo tin nhắn")[0]()["ok"]; send("alo"); assert len(shown) == 1
 print("ALERT TESTS PASSED")
+
+# a call is made with a real Enter, only after "ok", and only with the chat in front
+keys = M(); sys.modules["pyautogui"] = keys
+messaging._find = lambda site, person, any_kind=False: ("Mẹ", {"ok": True, "chat": "person"})
+chatreader.ask_page = lambda site, task, timeout=10: {"ok": True}
+messaging._in_front = lambda site: False
+messaging.call_contact("Mẹ", "zalo"); assert "ok" in tools.resolve(True)["say"] and tools.waiting() and not keys.press.called
+messaging._in_front = lambda site: True
+assert tools.resolve(True)["ok"] and keys.press.call_args[0] == ("enter",) and not tools.waiting()
+print("REAL CALL KEY TESTS PASSED")
