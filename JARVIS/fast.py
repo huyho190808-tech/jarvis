@@ -114,6 +114,10 @@ def match(text):
     if (m := is_(rf"(?:gọi( video)?(?: điện)?( video)? cho|(video )?call) (.+?) (?:trên|bên|qua|on) {SITE}")):
         video = bool(m[1] or m[2] or m[3])
         return reply(lambda: messaging.call_contact(m[4], m[5], video), "Chờ Ngài xác nhận.", "Waiting for your confirmation.")
+    if (m := is_(r"(tắt|bật) (?:thông báo|báo) (?:tin nhắn|mess|tin mới)|turn (off|on) (?:chat|message) alerts")):
+        on = m[1] == "bật" or m[2] == "on"
+        return reply(lambda: chatreader.set_chat_alerts(on), "Đã bật báo tin mới." if on else "Đã tắt báo tin mới.",
+                     "Message alerts are on." if on else "Message alerts are off.")
     if (found := messages(t, vi)):
         return reply(*found)
     if is_(r"tắt đèn( bàn)? phím|turn off (the )?keyboard( light| backlight)?"):

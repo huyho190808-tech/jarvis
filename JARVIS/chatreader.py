@@ -67,7 +67,7 @@ def _new_message(before, items):
     old = dict(before)
     for i, (name, preview) in enumerate(items[:5]):
         changed = old[name] != preview if name in old else i == 0 and bool(before)
-        if changed and preview and "chưa đồng bộ" not in preview and not preview.startswith(("Bạn:", "Bạn đã", "You:", "You ")):
+        if changed and preview and "chưa đồng bộ" not in preview and not preview.startswith(("Bạn:", "Bạn đã", "You:", "You ", "Bản nháp", "Draft")):
             return name, preview
 
 def update(data):
@@ -77,7 +77,7 @@ def update(data):
     before = latest.get(site)
     items = [(str(a)[:80], str(b)[:160]) for a, b in data.get("items", [])][:20]
     latest[site] = {"rows": [str(r)[:200] for r in data.get("rows", [])][:20], "items": items, "unread": unread, "time": time.time()}
-    if not (before and config.settings.get("chat_alerts", True)):
+    if not (before and config.settings.get("chat_alerts", False)):
         return
     if items and (new := _new_message(before.get("items", []), items)):
         name, preview = new
@@ -85,10 +85,6 @@ def update(data):
             return
         announced[(site, name, preview)] = time.time()
         text = f"Tin mới trên {site} từ {name}: {preview}" if config.settings["language"] in ("vi", "auto") else f"New on {site} from {name}: {preview}"
-        if site != "whatsapp" and not tools.waiting():
-            import messaging
-            tools.ask_confirm(f"open and read the chat with {name} on {site}", lambda: messaging.read_now(site, name, True))
-            text += ". Nói oke để mở đọc." if config.settings["language"] in ("vi", "auto") else ". Say ok to open it."
         features.show(text)
     elif not items and unread > before["unread"]:
         features.say(f"You have new activity on {site}.")  # never reads the message itself aloud
