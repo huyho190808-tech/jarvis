@@ -102,3 +102,24 @@ assert features.forget_notes("delete me")["needs_confirmation"] and features.rec
 assert tools.resolve(True)["deleted"] == 1 and not features.recall("delete me")["notes"] and features.recall("green tea")["notes"]
 features.forget_notes(all=True); tools.resolve(True); assert not features.recall()["notes"]
 print("NOTE TESTS PASSED")
+
+# a browser without the keyboard: nothing is sent, and "ok" can be said again
+import messaging
+messaging._show = lambda site: {"ok": True}
+chatreader.ask_page = lambda site, task, timeout=10: {"ok": False, "error": "Click inside the chat page first, then try again"}
+assert "ok" in messaging._send("messenger", "Huy Ho", "hi")["say"] and tools.waiting()[0].startswith("send ")
+tools.resolve(False)
+tools._target = lambda: 1; tools._title = lambda h: "Messenger - Google Chrome"; sys.modules["pyautogui"] = M()
+assert not tools.press_keys("enter")["ok"] and not tools.waiting()
+print("SEND RETRY TESTS PASSED")
+
+# Gmail opens with its own account and profile
+import importlib
+real_tools_open = importlib.util.module_from_spec(tools.__spec__); tools.__spec__.loader.exec_module(real_tools_open)
+opened = []
+real_tools_open.subprocess = M(Popen=lambda a: opened.append(a)); real_tools_open.os = M(getenv=lambda k, d="": {"EMAIL_USER": "A@x.com", "GMAIL_PROFILE": "Profile 2", "CHROME_PROFILE": "Default", "PROGRAMFILES": "p"}.get(k, d), path=M(isfile=lambda p: True, join=os.path.join))
+real_tools_open.open_url("https://mail.google.com/mail/?view=cm")
+assert opened[-1][1] == "--profile-directory=Profile 2" and opened[-1][2] == "https://mail.google.com/mail/?authuser=a%40x.com&view=cm"
+real_tools_open.open_url("https://www.facebook.com/messages")
+assert opened[-1][1] == "--profile-directory=Default" and "authuser" not in opened[-1][2]
+print("GMAIL ACCOUNT TESTS PASSED")
