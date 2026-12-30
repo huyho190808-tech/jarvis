@@ -51,7 +51,7 @@ function rowsOf(doc, host) {
   const [site, selector] = SITES[host];
   // Zalo: the list first, so that a message in the open chat is never taken for a chat row.
   let all = site === "zalo" ? [...doc.querySelectorAll("#conversationList .msg-item")] : [];
-  if (site === "zalo" && !all.length) all = [...doc.querySelectorAll(".msg-item")];
+  if (site === "zalo" && !all.length) all = [...doc.querySelectorAll(".msg-item:not(.chat-message)")];
   if (!all.length) all = [...doc.querySelectorAll(selector)];
   if (site === "instagram") all = all.filter(e => isThread(e, doc));
   // A link to a chat inside the open conversation (its header, a shared message) is not a list row.
@@ -145,7 +145,8 @@ function headerIs(doc, host, name) {
   return [...doc.querySelectorAll("h1, h2, h3, span, div")].some(e => {
     if (norm(e.textContent) !== norm(name) || rows.some(r => r.contains(e))) return false;
     const r = e.getBoundingClientRect();
-    return r.width > 0 && r.top >= 0 && r.top < 180 && r.left >= edge;  // not a name above the list
+    const inHeader = SITES[host][0] === "zalo" && !!e.closest("#header");  // Zalo's own title bar
+    return r.width > 0 && r.top >= 0 && r.top < 180 && (inHeader || r.left >= edge);  // not a name above the list
   });
 }
 
@@ -185,6 +186,11 @@ async function run(doc, host, task, pause = 2000) {
     && !(task.single && groupOpen(doc, host)));  // a group with the same name was opened
 
   if (task.kind === "ping") return {ok: true};
+  if (task.account) {  // never read or send from another Gmail account
+    const right = () => (doc.title || "").toLowerCase().includes(task.account);
+    for (let i = 0; i < 10 && !right(); i++) await wait(pause / 2);  // the title comes after loading
+    if (!right()) return {ok: false, error: "This Gmail tab is not " + task.account};
+  }
   if (task.kind === "list") {
     const read = () => site === "gmail" ? mailList(doc) : chatList(doc, host);
     let data = read();
@@ -198,8 +204,11 @@ async function run(doc, host, task, pause = 2000) {
       rows = rowsOf(doc, host).map(e => ({row: e, name: linesOf(e)[0] || "", kind: kindOf(e, site)})).filter(r => r.name);
       if (!rows.length) await wait(pause / 2);
     }
-    if (!rows.length) return {ok: false, error: locked(doc) || "Could not find the chat list on this page"};
     const {hits, groups, wantGroup, any} = pick(rows, task.name, task.anyKind);
+    const isOpen = (site === "zalo" ? [...doc.querySelectorAll("#header *")].some(e => norm(e.textContent) === norm(task.name))
+      : listRight(doc, rowsOf(doc, host)) > 0) && headerIs(doc, host, task.name);
+    if (!hits.length && !groups?.length && isOpen && !groupOpen(doc, host)) return {ok: true, name: task.name, chat: "unknown"};
+    if (!rows.length) return {ok: false, error: locked(doc) || "Could not find the chat list on this page"};
     if (groups?.length) return {ok: false, groups: groups.slice(0, 5)};
     if (!hits.length) return {ok: false, error: "No chat with that name in the list"};
     if (hits.length > 1) return {ok: false, choices: hits.slice(0, 5).map(r => r.name)};
@@ -224,6 +233,7 @@ async function run(doc, host, task, pause = 2000) {
   }
   if (task.kind === "focus") {
     if (!rightChat() || !box()) return {ok: false, error: "Chat or text box not found"};
+    if (boxText() && task.text && same()) return {ok: true, typed: true};
     if (boxText()) return {ok: false, error: "The text box already has text in it"};
     box().focus();
     return {ok: true};
