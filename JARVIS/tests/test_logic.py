@@ -123,3 +123,23 @@ assert opened[-1][1] == "--profile-directory=Profile 2" and opened[-1][2] == "ht
 real_tools_open.open_url("https://www.facebook.com/messages")
 assert opened[-1][1] == "--profile-directory=Default" and "authuser" not in opened[-1][2]
 print("GMAIL ACCOUNT TESTS PASSED")
+
+# an alarm can play music
+played = []; tools.play_youtube = played.append; tools.set_mute = tools.set_volume = lambda *a: {"ok": True}
+features.config.save("reminders.json", [{"id": 1, "due": "2000-01-01T00:00:00", "message": "wake up", "meet": False, "youtube": "nhạc remix"}])
+features.fire_due()
+assert played == ["nhạc remix"] and not features.reminders()
+print("ALARM TEST PASSED")
+
+# timed actions: any website, a task for later, seconds, and confirmation after reading private text
+ran, visited = [], []; features.submit = lambda text, reply, speak: ran.append(text); tools.open_url = lambda u: visited.append(u) or {"ok": True}
+tools.tainted = False
+assert features.set_reminder("a", minutes=0.5, website="https://example.com", task="write an email")["ok"]
+saved = features.reminders(); saved[0]["due"] = "2000-01-01T00:00:00"; features.config.save("reminders.json", saved); features.fire_due()
+assert visited == ["https://example.com"] and ran == ["[hẹn giờ] write an email"]
+tools.tainted = True
+assert features.set_reminder("b", minutes=1, task="x")["needs_confirmation"] and not features.reminders()
+tools.resolve(True); assert len(features.reminders()) == 1
+assert features.set_reminder("c", minutes=1)["ok"]  # a plain reminder needs no confirmation
+tools.tainted = False
+print("TIMED ACTION TESTS PASSED")
