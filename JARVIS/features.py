@@ -9,6 +9,7 @@ import config, tools
 
 # hooks set by main.py
 say = lambda text: None                   # announce something (translated to the user's language)
+show = lambda text: None                  # show and speak as is: never sent to the AI for translation
 ai = lambda prompt, image=None: ""        # one-off model call
 hud = lambda action: None                 # "full", "mini", "quit"
 open_mic = lambda: None                   # turn the microphone button back on
@@ -139,7 +140,8 @@ def view_schedule(start_date: str = "", days: int = 1) -> dict:
     """Events from start_date (YYYY-MM-DD, default today) for a number of days, including ICS calendars."""
     first = datetime.fromisoformat(start_date) if start_date else datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     last = first + timedelta(days=max(1, days))
-    out = [e for e in _events() if first.isoformat() <= e["start"] < last.isoformat()]
+    lo, hi = first.isoformat(timespec="minutes"), last.isoformat(timespec="minutes")  # same format as e["start"]
+    out = [e for e in _events() if lo <= e["start"] < hi]
     failed = 0
     for url in filter(None, (u.strip() for u in os.getenv("ICS_URLS", "").split(","))):
         try:
@@ -159,10 +161,10 @@ def import_calendar_from_screen() -> dict:
     raw = ai(f"Today is {datetime.now():%Y-%m-%d}. Read the calendar in this image. Reply with only a JSON array of "
              '{"title":"","start":"YYYY-MM-DDTHH:MM","room":""}.', ImageGrab.grab())
     items = json.loads(re.sub(r"```(json)?", "", raw).strip() or "[]")
-    for e in items:
-        add_event(e.get("title", ""), e.get("start", ""), e.get("room", ""))
+    items = [e for e in items if isinstance(e, dict)] if isinstance(items, list) else []
+    saved = sum(add_event(str(e.get("title", "")), str(e.get("start", "")), str(e.get("room", "")))["ok"] for e in items)
     tools.tainted = True
-    return {"ok": bool(items), "found": items[:20]}
+    return {"ok": saved > 0, "saved": saved, "found": items[:20], "error": "" if saved else "No event could be saved"}
 
 # ---------- mail ----------
 def read_gmail(unread_only: bool = True, count: int = 3) -> dict:
@@ -290,7 +292,7 @@ def _idle_seconds():
     return (ctypes.windll.kernel32.GetTickCount() - info.dwTime) / 1000
 
 def guard_loop():
-    since, last_alert, model = None, 0, None
+    since, last_alert, model, loaded = None, 0, None, 0
     while True:
         time.sleep(2)
         if not (config.settings["guard"] and senses["eyes"] and os.path.exists(FACE_FILE)) or _idle_seconds() > 30:
@@ -298,7 +300,8 @@ def guard_loop():
             continue
         try:
             import cv2
-            if model is None:
+            if model is None or os.path.getmtime(FACE_FILE) != loaded:  # re-registered faces count at once
+                loaded = os.path.getmtime(FACE_FILE)
                 model = cv2.face.LBPHFaceRecognizer_create(); model.read(FACE_FILE)
             frame = _capture()
             if frame is None:
@@ -336,6 +339,15 @@ def _wmi(device, value):
                             f"if($w){{$w.DEVS({device},{value})|Out-Null;'ok'}}")
 
 ghelper_error = ""
+_reapply = False  # restart G-Helper even if its file already holds these values
+
+def _saved_level():
+    """Keyboard brightness stored by G-Helper, or None if unknown."""
+    try:
+        with open(os.path.join(os.getenv("APPDATA", ""), "GHelper", "config.json"), encoding="utf-8") as f:
+            return json.load(f).get("keyboard_brightness")
+    except (OSError, ValueError):
+        return None
 
 def _ghelper(changes):
     global ghelper_error
@@ -356,7 +368,7 @@ def _ghelper(changes):
         return False  # never close G-Helper if it cannot be restarted
     with open(cfg, encoding="utf-8") as f:
         current = json.load(f)
-    if running and all(current.get(k) == v for k, v in changes.items()):
+    if running and not _reapply and all(current.get(k) == v for k, v in changes.items()):
         return True  # nothing changes: no need to restart G-Helper
     try:
         for p in running:
@@ -409,17 +421,32 @@ def set_keyboard(color: str = "", brightness: int = -1, effect: str = "") -> dic
         beep("color")
     hardware = False
     if brightness >= 0 or color or effect:
-        level = max(0, min(3, brightness)) if brightness >= 0 else 2
-        changes.update(keyboard_brightness=level, aura_brightness=level)
+        # keep the user's brightness; only relight a keyboard that is off
+        level = max(0, min(3, brightness)) if brightness >= 0 else 2 if _saved_level() == 0 else None
+        if level is not None:
+            changes.update(keyboard_brightness=level, aura_brightness=level)
         helper = _ghelper(changes)
         if brightness >= 0:
             hardware = _wmi(0x00050021, 0x80 | level) or helper
         else:  # PowerShell is slow and G-Helper has already done the work
             hardware = helper
-            if not helper:
+            if not helper and level is not None:
                 threading.Thread(target=_wmi, args=(0x00050021, 0x80 | level), daemon=True).start()
     return {"ok": True, "hud_color": hexa or state["color"], "keyboard_changed": hardware,
             "note": "" if hardware else ghelper_error or "Keyboard control needs an ASUS laptop (colors need G-Helper)"}
+
+BOOT_COLOR = "16"
+
+def boot_color():
+    """Apply the start-up color, unless the user has already picked another one."""
+    global _reapply
+    if state["color"] not in (NAMED["default"], COLORS_28[int(BOOT_COLOR) - 1][1]):
+        return None
+    _reapply = True
+    try:
+        return set_keyboard(BOOT_COLOR)
+    finally:
+        _reapply = False
 
 def set_fan(mode: str) -> dict:
     """ASUS fan/performance mode: silent, balanced, turbo."""
@@ -618,13 +645,18 @@ def telegram_loop():
     offset, first = 0, True
     while True:
         try:
-            updates = _telegram("getUpdates", offset=offset, timeout=0 if first else 25).get("result", [])
+            answer = _telegram("getUpdates", offset=offset, timeout=0 if first else 25)
+            if not answer.get("ok"):
+                logging.warning("telegram error %s", answer.get("error_code"))
+                time.sleep(30)
+                continue
+            updates = answer.get("result", [])
             for u in updates:
                 offset = u["update_id"] + 1
                 m = u.get("message") or {}
                 if not first and str(m.get("chat", {}).get("id")) == chat and m.get("text"):
                     telegram_command(m["text"])
-            first = False
+            first = first and bool(updates)  # skip the whole backlog, not only its first page
         except Exception as e:
             logging.warning("telegram %s", type(e).__name__)  # the URL holds the token: never log it
             time.sleep(10)

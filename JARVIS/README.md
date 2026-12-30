@@ -25,7 +25,7 @@ https://github.com/user-attachments/assets/4ff4b253-270f-476e-a012-f2fc123d5fb5
 Say "Jarvis, open Notepad" or type in the chat box, in your own language.
 
 - "open Facebook / WhatsApp / Zalo": opens the installed app, otherwise the website. Add "in the browser" to force the website (Messenger is always the website).
-- "summarise my Messenger / WhatsApp / Instagram messages": needs the browser helper and a signed-in tab kept in front. It sorts real people, automatic notices and likely spam; the AI can be wrong.
+- "summarise my Messenger / WhatsApp / Instagram messages": needs the chat reader and a signed-in tab (Zalo Web too, with Ollama). It sorts real people, automatic notices and likely spam; the AI can be wrong.
 
 | Shortcut | Action |
 |---|---|
@@ -40,8 +40,8 @@ Choose your language in the **CONVERSATION** box (15 languages or Auto detect).
 **WEBCAM** switches the live view, **VOICE** mutes spoken replies, **LITE** reduces load. Type a city in the weather box (`auto` = by IP).
 
 ## Chat reader, alerts, local AI
-- Load the `chat_extension` folder (Chrome, Edge, Coc Coc: Developer mode > Load unpacked) for chat lists and new-message alerts from WhatsApp Web, facebook.com/messages and Instagram Direct. Keep those tabs open.
-- Alerts say only which app, never the message. Say "turn off chat alerts" to stop them.
+- Load the `chat_extension` folder (Chrome, Edge, Coc Coc: Developer mode > Load unpacked) for chat lists and new-message alerts from WhatsApp Web, Zalo Web, facebook.com/messages and Instagram Direct. Keep those tabs open.
+- Alerts show and speak the sender and the preview line. Say "turn off chat alerts" to stop them.
 - Optional local AI ([details](GUIDE.md#local-ai-with-ollama-optional)): install [Ollama](https://ollama.com), then in cmd:
 ```
 ollama pull qwen3.5:9b
@@ -49,10 +49,21 @@ setx OLLAMA_CONTEXT_LENGTH 16384
 ```
 Restart Ollama and set `OLLAMA_MODEL=qwen3.5:9b` in `.env`. It is a backup when Gemini fails (for voice, choose a fixed language), and "summarise my messages" then runs on your PC.
 - JARVIS reads wherever you install the extensions. An existing Chrome profile is fine; with several, install them in one only ([how](GUIDE.md#which-accounts-does-jarvis-read-optional-but-recommended)).
-- The Zalo app is not supported by the chat reader ([other ways](GUIDE.md#zalo)).
+- The chat reader works with Zalo Web, not the Zalo app ([other ways](GUIDE.md#zalo)).
 - Quick commands (volume, open, media) work while the AI is busy. Two AI requests still run one after the other.
 
-**Limits:** the chat reader is not tested on real accounts and breaks if a site changes its page. It reads the list preview only (20 chats). Alerts can be about a minute late, and Facebook's count may include other notifications. Local models are slower and less accurate, especially in Vietnamese. Spoken summaries still go to Microsoft's voice service unless fast voice works for your language.
+**Limits:** the chat reader is not tested on real accounts and breaks if a site changes its page. Alerts and summaries use the list preview only (20 chats). Alerts can be about a minute late, and Facebook's count may include other notifications. Local models are slower and less accurate, especially in Vietnamese. Spoken summaries still go to Microsoft's voice service unless fast voice works for your language.
+
+## Read and send messages
+**New, not tested on real accounts.** Zalo Web, Messenger, Instagram and Gmail, with `chat_extension` loaded ([details](GUIDE.md#read-and-send-messages-optional-new-and-not-tested-on-real-accounts)).
+
+| Say | What happens |
+|---|---|
+| "check tin nhắn của Mẹ trên zalo" | After **ok**, opens the chat and reads the last messages (the other person may see it as read) |
+| "nhắn cho Mẹ trên zalo là tối nay con về muộn" | Writes the message into the chat box; **ok** sends it, **cancel** leaves it there |
+| "gửi mail cho ten@example.com xin nghỉ học thứ sáu" | Opens a Gmail draft; **ok** sends it |
+
+Confirm words: ok, oke, okay, làm đi, gửi đi, được rồi, đồng ý, xác nhận. **Anyone near the microphone can say them.**
 
 ## More commands
 - **Multi-step tasks:** JARVIS shows a plan, waits for Confirm, and asks again before risky file or app actions. **STOP** cancels. Plans are written by an AI, so read them.
@@ -65,7 +76,7 @@ Clipboard history (last 20 items) stays in memory. Text that looks like a passwo
 ## Privacy and safety
 - While the mic is on, speech is sent to Google, **including speech without the wake word**.
 - Commands, saved notes, email headers, chat messages you ask it to summarise, and screenshots or webcam images you ask about go to the AI (Gemini by default). Google may use free-tier data.
-- Spoken replies, including message summaries, are sent to Microsoft's online voice service (edge-tts). "Fast voice" uses the Windows voice when your language is installed.
+- Spoken replies, including message summaries, message alerts and chats you asked it to read, are sent to Microsoft's online voice service (edge-tts). "Fast voice" uses the Windows voice when your language is installed.
 - With Telegram set up, screenshots, webcam pictures and intruder photos travel through Telegram.
 - Weather sends your IP to ipwho.is and your location to [Open-Meteo](https://open-meteo.com) (free for non-commercial use).
 - The live screen/webcam view stays on your PC.

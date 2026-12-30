@@ -1,7 +1,7 @@
 """Common commands run at once, without the AI. Anything not matched exactly goes to the AI as before."""
 import re, unicodedata
 import os
-import config, tools, features, voice, webapps, chatreader
+import config, tools, features, voice, webapps, chatreader, messaging
 
 COLORS = {"đỏ": "red", "cam": "orange", "vàng": "yellow", "xanh lá": "green", "xanh lục": "green", "xanh dương": "blue",
           "xanh nước biển": "blue", "xanh da trời": "sky", "lục lam": "cyan", "tím": "purple", "hồng": "pink",
@@ -22,8 +22,8 @@ VIETNAMESE = r"[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõ�
 def clean(text):
     t = unicodedata.normalize("NFC", text).lower()
     t = voice.WAKE.sub(" ", t).strip(" ,.!?")
-    t = re.sub(r"^(hey|này|ơi|please|hãy|giúp tôi|cho tôi)\b[ ,]*", "", t)
-    t = re.sub(r"[ ,]*\b(đi|nhé|nha|giúp tôi|cho tôi|please|sir)$", "", t)
+    t = re.sub(r"^(?:(?:hey|này|ơi|please|hãy|giúp tôi|cho tôi)\b[ ,]*)+", "", t.strip(" ,.!?"))
+    t = re.sub(r"(?:[ ,]*\b(?:đi|nhé|nha|giúp tôi|cho tôi|please|sir))+$", "", t.strip(" ,.!?"))
     return " ".join(t.strip(" ,.!?").split())
 
 def take(t, words):
@@ -80,7 +80,9 @@ def match(text):
         return action, v if vi else e, lang
     is_ = lambda pattern: re.fullmatch(pattern, t)
 
-    if os.getenv("OLLAMA_MODEL") and (m := is_(r"(?:tóm tắt|đọc) tin nhắn(?: mới)?(?: (messenger|whatsapp|instagram))?|(?:summari[sz]e|read) (?:my )?(?:(messenger|whatsapp|instagram) )?messages")):
+    if (m := is_(r"(?:check|kiểm tra|đọc|xem) tin nhắn (?:của|từ) (.+?)(?: (?:trên|bên) (zalo|messenger|instagram))?")):
+        return reply(lambda: messaging.read_chat(m[1], m[2] or ""), "Chờ Ngài xác nhận.", "Waiting for your confirmation.")
+    if os.getenv("OLLAMA_MODEL") and (m := is_(r"(?:tóm tắt|đọc) tin nhắn(?: mới)?(?: (messenger|whatsapp|instagram|zalo))?|(?:summari[sz]e|read) (?:my )?(?:(messenger|whatsapp|instagram|zalo) )?messages")):
         return reply(lambda: chatreader.local_summary(m[1] or m[2] or "", vi), "Đang tóm tắt trên máy.", "Summarising on this PC.")
     if is_(r"tắt đèn( bàn)? phím|turn off (the )?keyboard( light| backlight)?"):
         return reply(lambda: features.set_keyboard("", 0), "Đã nhận, đang tắt đèn phím.", "Turning the keyboard light off.")

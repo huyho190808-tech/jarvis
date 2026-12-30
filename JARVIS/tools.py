@@ -12,8 +12,8 @@ last_external = None      # last focused window that is not Jarvis
 tainted = False           # True after reading mail or the screen in the current request
 RISKY = (r"delete|remove|send|\bpay|buy|purchase|order|submit|format|uninstall|confirm|xóa|xoá|gửi|thanh toán|mua|gỡ|"
          r"删除|发送|支付|购买|削除|送信|購入|삭제|보내기|결제|supprimer|envoyer|payer|löschen|senden|kaufen|eliminar|enviar|pagar|удалить|отправить|купить")
-YES = ("confirm", "yes confirm", "xác nhận", "đồng ý", "确认", "確認", "확인", "confirmer", "bestätigen", "confirmar", "подтверждаю", "confermo")
-NO = ("cancel", "no", "stop", "hủy", "huỷ", "không", "thôi", "取消", "キャンセル", "취소", "annuler", "abbrechen", "cancelar", "отмена", "annulla")
+YES = ("confirm", "yes confirm", "yes", "ok", "oke", "okay", "okie", "ok gửi đi", "oke gửi đi", "gửi đi", "làm đi", "được rồi", "xác nhận", "đồng ý", "确认", "確認", "확인", "confirmer", "bestätigen", "confirmar", "подтверждаю", "confermo")
+NO = ("cancel", "no", "khoan", "đừng gửi", "không gửi", "stop", "hủy", "huỷ", "không", "thôi", "取消", "キャンセル", "취소", "annuler", "abbrechen", "cancelar", "отмена", "annulla")
 
 def ps(command, timeout=10):
     r = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + command],
@@ -161,11 +161,26 @@ def open_app(name: str) -> dict:
     return go()
 
 # ---------- web and links ----------
+def chrome_profile_open(url):
+    """Open url in the Chrome profile named by CHROME_PROFILE. False if that is not set or Chrome is not found."""
+    profile = os.getenv("CHROME_PROFILE", "").strip()
+    if not profile:
+        return False
+    for var in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+        exe = os.path.join(os.getenv(var) or "", "Google", "Chrome", "Application", "chrome.exe")
+        if os.getenv(var) and os.path.isfile(exe):
+            try:
+                subprocess.Popen([exe, "--profile-directory=" + profile, url])
+                return True
+            except OSError:
+                return False
+    return False
+
 def open_url(url: str) -> dict:
-    """Open an http/https address in the default browser."""
+    """Open an http/https address in the chosen Chrome profile, or the default browser."""
     if not url.startswith(("http://", "https://")):
         return {"ok": False, "error": "Only http/https"}
-    return {"ok": webbrowser.open(url)}
+    return {"ok": chrome_profile_open(url) or webbrowser.open(url)}
 
 def web_search(query: str) -> dict:
     """Show Google search results in the browser."""

@@ -7,7 +7,7 @@ WAKE = re.compile(r"jarvis|giác\s*vít|贾维斯|賈維斯|ジャービス|ジ�
 def chunks(text, limit=180):
     """Sentence-sized pieces, so speech can start before everything is synthesised."""
     out = []
-    for s in re.split(r"(?<=[.!?…])\s+|(?<=[。！？])|\n+", re.sub(r"[*#_`|]", " ", text)[:900]):
+    for s in re.split(r"(?<=[.!?…])\s+|(?<=[。！？])|\n+", re.sub(r"[*#_`|]", " ", text)[:4000]):
         s = s.strip()
         while len(s) > limit:
             cut = s.rfind(" ", 0, limit) if " " in s[:limit] else limit
@@ -152,7 +152,7 @@ def listen_loop(app):
                         audio = rec.listen(mic, timeout=1.5, phrase_time_limit=12)
                     except sr.WaitTimeoutError:
                         continue
-                    if app.speaker.speaking or not app.mic_on:
+                    if app.speaker.speaking or not (app.mic_on and features.senses["ears"]):
                         continue
                     if app.busy:  # the AI is working: only quick commands with the wake word
                         try:

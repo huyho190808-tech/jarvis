@@ -3,7 +3,7 @@ import sys
 sys.coinit_flags = 2
 import base64, ctypes, io, json, locale, logging, queue, socket, threading, time
 from datetime import datetime
-import config, tools, features, voice, weather, skills, control, fast, language, chatreader
+import config, tools, features, voice, weather, skills, control, fast, language, chatreader, messaging
 from orb import Orb
 
 logging.basicConfig(filename=config.DATA / "jarvis.log", encoding="utf-8", level=logging.WARNING,
@@ -83,11 +83,23 @@ class Bridge(QObject):
         self.started = True
         tools.on_pending = lambda d: self.emit("confirm", text=d or "")
         features.say = lambda m: self.submit("say", m)
+        features.show = lambda m: self.submit("show", m)
         features.hud = self.window.emit
         features.open_mic = lambda: setattr(self, "mic_on", True)
         features.submit = lambda text, reply, speak: self.submit("text", text, reply, speak)
         for f in (self.brain_loop, lambda: voice.listen_loop(self), self.data_loop, self.view_loop, skills.clip_loop, control.serve, chatreader.serve, lambda: weather.loop(lambda d: self.emit("weather", **d))):
             threading.Thread(target=f, daemon=True).start()
+        QTimer.singleShot(8000, self.boot_color)  # after the 6 s start animation
+
+    def boot_color(self, retry=True):
+        def change():
+            r = features.boot_color()
+            if r and not r.get("keyboard_changed"):
+                if retry:  # G-Helper may still be starting with Windows
+                    threading.Timer(20, self.boot_color, [False]).start()
+                else:
+                    self.log("Keyboard not changed: " + r.get("note", ""), False)
+        self.submit("tool", change)
 
     @pyqtSlot(str)
     def send(self, text):
@@ -230,6 +242,8 @@ class Bridge(QObject):
             self.wake_window()
 
     def outcome(self, r, reply_cb=None):
+        if note := r.get("say") or messaging.NOTES.get(r.get("cancelled")):  # already in the user's language
+            return self.answer("", self.lang, note, reply_cb)
         text = ("Please confirm once more." if r.get("needs_confirmation") else "Cancelled." if r.get("cancelled") else "Done." if r.get("ok")
                 else f"That did not work: {r.get('error', 'unknown reason')}")
         self.answer("", self.lang, self.brain.translate(text, self.lang), reply_cb)
@@ -284,6 +298,8 @@ class Bridge(QObject):
                 self.emit("state", value="think")
                 if kind == "say":
                     self.answer("", self.lang, self.brain.translate(data, self.lang))
+                elif kind == "show":
+                    self.answer("", self.lang, data)
                 elif kind == "text" and data.strip(" .!?").lower() in ("check", "self check", "check yourself", "kiểm tra hệ thống"):
                     self.emit("chat", who="You", text=data)  # works even when the AI is down
                     self.answer("", "en", control.report(), reply_cb, False)
@@ -315,6 +331,8 @@ class Bridge(QObject):
                         self.answer(heard, lang, reply, reply_cb, speak)
             except Exception as e:
                 logging.exception("request"); self.log(str(e), False)
+                if reply_cb:  # Telegram and the local API are waiting for an answer
+                    threading.Thread(target=reply_cb, args=("That did not work.",), daemon=True).start()
             self.busy = False
             if not self.speaker.speaking:
                 self.emit("state", value="idle")

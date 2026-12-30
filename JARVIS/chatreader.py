@@ -1,17 +1,71 @@
 """Receives chat lists from the chat_extension, announces new messages, and summarises with a local AI (Ollama)."""
-import json, logging, os, time
+import json, logging, os, queue, threading, time, unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import config, features, tools
 
-latest = {}  # site -> {"rows", "unread", "time"}; kept in memory only
+latest = {}  # site -> {"rows", "items", "unread", "time"}; kept in memory only
+_tasks, _results, _lock, _next = {}, {}, threading.Lock(), [0]  # work for the page: the extension polls for it
+
+def ask_page(site, task, timeout=10):
+    """Give the visible tab of a site one task and wait for its answer."""
+    with _lock:
+        _next[0] += 1
+        task = {**task, "id": _next[0]}
+        _tasks[site] = task
+        done = _results[task["id"]] = queue.Queue()
+    try:
+        return done.get(timeout=timeout)
+    except queue.Empty:
+        return {"ok": False, "error": f"No answer from the {site} tab. Keep it open and reload the chat reader extension."}
+    finally:
+        with _lock:
+            _results.pop(task["id"], None)
+            if _tasks.get(site) is task:
+                del _tasks[site]
+
+def exchange(data):
+    """One message from the extension. Returns the task for that page, if any."""
+    with _lock:
+        if "result" in data:
+            if (done := _results.get(data.get("id"))):
+                done.put(data["result"])
+            return {}
+        if data.get("poll"):
+            return {"task": _tasks.pop(data.get("site"))} if data.get("site") in _tasks else {}
+    update(data)
+    return {}
+
+def site_of(person):
+    """The site whose chat list shows this name."""
+    want = unicodedata.normalize("NFC", person).lower()
+    return next((s for s, seen in latest.items() if any(want in n.lower() for n, _ in seen.get("items", []))), "")
+
+def _new_message(before, items):
+    """A known chat near the top with a new preview, or a new chat at the very top."""
+    old = dict(before)
+    for i, (name, preview) in enumerate(items[:5]):
+        changed = old[name] != preview if name in old else i == 0 and bool(before)
+        if changed and preview and not preview.startswith(("Bạn:", "Bạn đã", "You:", "You ")):
+            return name, preview
 
 def update(data):
     site, unread = data.get("site"), int(data.get("unread", 0))
-    if site not in ("whatsapp", "messenger", "instagram"):
+    if site not in ("whatsapp", "messenger", "instagram", "zalo"):
         return
     before = latest.get(site)
-    latest[site] = {"rows": [str(r)[:200] for r in data.get("rows", [])][:20], "unread": unread, "time": time.time()}
-    if before and unread > before["unread"] and config.settings.get("chat_alerts", True):
+    items = [(str(a)[:80], str(b)[:160]) for a, b in data.get("items", [])][:20]
+    latest[site] = {"rows": [str(r)[:200] for r in data.get("rows", [])][:20], "items": items, "unread": unread, "time": time.time()}
+    if not (before and config.settings.get("chat_alerts", True)):
+        return
+    if items and (new := _new_message(before.get("items", []), items)):
+        name, preview = new
+        text = f"Tin mới trên {site} từ {name}: {preview}" if config.settings["language"] in ("vi", "auto") else f"New on {site} from {name}: {preview}"
+        if site != "whatsapp" and not tools.waiting():
+            import messaging
+            tools.ask_confirm(f"open and read the chat with {name} on {site}", lambda: messaging.read_now(site, name))
+            text += ". Nói oke để mở đọc." if config.settings["language"] in ("vi", "auto") else ". Say ok to open it."
+        features.show(text)
+    elif not items and unread > before["unread"]:
         features.say(f"You have new activity on {site}.")  # never reads the message itself aloud
 
 def snapshot(site):
@@ -27,10 +81,11 @@ class Handler(BaseHTTPRequestHandler):
         if not trusted:
             config.set_setting("chat_origin", origin)
         try:
-            update(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 100000))))
-        except (ValueError, TypeError, AttributeError):
+            answer = exchange(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 100000))))
+        except (ValueError, TypeError, AttributeError, KeyError):
             return self.send_error(400)
-        self.send_response(200); self.end_headers()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
+        self.wfile.write(json.dumps(answer).encode())
 
     def log_message(self, *a):
         pass
