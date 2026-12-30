@@ -78,6 +78,7 @@ print("ALL TESTS PASSED")
 # chat reader and local AI command
 import chatreader
 said = []; features.say = said.append
+assert not config.settings.get("chat_alerts", False); config.set_setting("chat_alerts", True)
 chatreader.update({"site": "whatsapp", "rows": ["An: hi"], "unread": 0})
 chatreader.update({"site": "whatsapp", "rows": ["An: hi"], "unread": 2})
 assert len(said) == 1 and chatreader.snapshot("whatsapp") and webapps.read_inbox("whatsapp")["chats"]
@@ -177,3 +178,13 @@ assert "10 km" in webapps.find_places(destination="A")["pages"][0]["text"]
 control.web_read = lambda: {"ok": True, "title": "My bank", "text": "secret " * 100}
 assert "pages" not in webapps.find_places(destination="A")
 print("MAP TESTS PASSED")
+
+# alerts only tell, ignore my own drafts, and can be switched off
+shown = []; features.show = shown.append; config.set_setting("chat_alerts", True)
+while tools.waiting(): tools.resolve(False)
+chatreader.latest.clear(); chatreader.announced.clear()
+send = lambda preview: chatreader.update({"site": "messenger", "rows": ["x"], "items": [["An", preview]], "unread": 0})
+send("a"); send("Bản nháp: chào"); assert not shown
+send("đi ăn không"); assert len(shown) == 1 and not tools.waiting()
+assert fast.match("tắt thông báo tin nhắn")[0]()["ok"]; send("alo"); assert len(shown) == 1
+print("ALERT TESTS PASSED")
