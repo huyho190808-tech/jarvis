@@ -80,7 +80,7 @@ def match(text):
         return action, v if vi else e, lang
     is_ = lambda pattern: re.fullmatch(pattern, t)
 
-    if (m := is_(r"(?:check|kiểm tra|đọc|xem) tin nhắn (?:của|từ) (.+?)(?: (?:trên|bên) (zalo|messenger|instagram))?")):
+    if (m := is_(r"(?:check|kiểm tra|đọc|xem) tin nhắn (?:của|từ) (.+?)(?: (?:trên|bên) (zalo|messenger|mess|facebook|fb|face|instagram|insta|ig))?")):
         return reply(lambda: messaging.read_chat(m[1], m[2] or ""), "Chờ Ngài xác nhận.", "Waiting for your confirmation.")
     if os.getenv("OLLAMA_MODEL") and (m := is_(r"(?:tóm tắt|đọc) tin nhắn(?: mới)?(?: (messenger|whatsapp|instagram|zalo))?|(?:summari[sz]e|read) (?:my )?(?:(messenger|whatsapp|instagram|zalo) )?messages")):
         return reply(lambda: chatreader.local_summary(m[1] or m[2] or "", vi), "Đang tóm tắt trên máy.", "Summarising on this PC.")

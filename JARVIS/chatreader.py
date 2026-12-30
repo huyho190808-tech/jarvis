@@ -1,9 +1,9 @@
 """Receives chat lists from the chat_extension, announces new messages, and summarises with a local AI (Ollama)."""
-import json, logging, os, queue, threading, time, unicodedata
+import json, logging, os, queue, re, threading, time, unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import config, features, tools
 
-announced = set()  # (site, name, preview) already announced, so a redrawn list stays quiet
+announced = {}  # (site, name, preview) -> time announced, so a redrawn list stays quiet
 latest = {}  # site -> {"rows", "items", "unread", "time"}; kept in memory only
 _tasks, _results, _lock, _next = {}, {}, threading.Lock(), [0]  # work for the page: the extension polls for it
 
@@ -38,8 +38,10 @@ def exchange(data):
 
 def site_of(person):
     """The site whose chat list shows this name."""
-    want = unicodedata.normalize("NFC", person).lower()
-    return next((s for s, seen in latest.items() if any(want in n.lower() for n, _ in seen.get("items", []))), "")
+    nfc = lambda s: unicodedata.normalize("NFC", s).lower()
+    want = re.sub(r"^(nhóm chat|nhóm|group chat|group) ", "", nfc(person))
+    found = [s for s, seen in latest.items() if any(want in nfc(n) for n, _ in seen.get("items", []))]
+    return found[0] if len(found) == 1 else ""  # on several sites: ask which
 
 def _new_message(before, items):
     """A known chat near the top with a new preview, or a new chat at the very top."""
@@ -60,13 +62,13 @@ def update(data):
         return
     if items and (new := _new_message(before.get("items", []), items)):
         name, preview = new
-        if (site, name, preview) in announced:
+        if time.time() - announced.get((site, name, preview), 0) < 600:  # the same "ok" later is news again
             return
-        announced.add((site, name, preview))
+        announced[(site, name, preview)] = time.time()
         text = f"Tin mới trên {site} từ {name}: {preview}" if config.settings["language"] in ("vi", "auto") else f"New on {site} from {name}: {preview}"
         if site != "whatsapp" and not tools.waiting():
             import messaging
-            tools.ask_confirm(f"open and read the chat with {name} on {site}", lambda: messaging.read_now(site, name))
+            tools.ask_confirm(f"open and read the chat with {name} on {site}", lambda: messaging.read_now(site, name, True))
             text += ". Nói oke để mở đọc." if config.settings["language"] in ("vi", "auto") else ". Say ok to open it."
         features.show(text)
     elif not items and unread > before["unread"]:

@@ -45,46 +45,102 @@ function readChats(doc, host, path) {
   return {site, rows, items, unread: count ? Number(count[1]) : 0};
 }
 
+// "group", "person" or "unknown". Only Zalo has an id to go by (group ids start with g).
+// Elsewhere a "Name: message" preview marks a group; no mark does not prove it is one person.
+function kindOf(row, site) {
+  if (site === "zalo") {
+    const e = row.getAttribute?.("anim-data-id") ? row : row.querySelector?.("[anim-data-id]") || row.closest?.("[anim-data-id]");
+    const id = e?.getAttribute("anim-data-id") || "";
+    if (/^g\d+/.test(id)) return "group";
+    if (/^\d+$/.test(id)) return "person";
+  }
+  const preview = linesOf(row).slice(1).join(" ").normalize("NFC");
+  return /^(?!(?:Bạn|You)[ :])\p{Lu}[\p{L}\p{M}]*( [\p{L}\p{M}]+){0,2}: /u.test(preview) ? "group" : "unknown";
+}
+
+// Signs of a group in the chat that is open now.
+function groupOpen(doc, site, selector) {
+  if (site === "zalo" && doc.querySelector("#header .threadChat.group")) return true;
+  return [...doc.querySelectorAll("h1, h2, h3, span, div")].some(e => {
+    const s = norm(e.textContent);
+    if (e.closest(selector)) return false;
+    if (/^(thành viên trong đoạn chat|chat members)$/.test(s)) return true;
+    const top = e.getBoundingClientRect().top;
+    return /^\d+ (thành viên|members)$/.test(s) && top >= 0 && top < 180;
+  });
+}
+
+// Which chats the spoken name means. One person is the default; a group only when "nhóm ..." is said.
+function pick(rows, asked, anyKind) {
+  const raw = norm(asked), bare = raw.replace(/^(nhóm chat|nhóm|group chat|group) /, "");
+  const exact = rows.filter(r => norm(r.name) === raw);
+  if (anyKind || (bare !== raw && exact.length)) return {hits: exact, any: true};  // the chat's own full name
+  const wantGroup = bare !== raw;
+  const named = rows.filter(r => norm(r.name).includes(bare));
+  const best = list => { const e = list.filter(r => norm(r.name) === bare); return e.length ? e : list; };
+  if (wantGroup) {
+    const known = named.filter(r => r.kind === "group");
+    return {hits: best(known.length ? known : named.filter(r => r.kind === "unknown")), wantGroup};
+  }
+  const single = named.filter(r => r.kind !== "group"), groups = named.filter(r => r.kind === "group");
+  // A group with exactly this name beats a longer name that only contains it: ask instead of guessing.
+  const clash = groups.some(r => norm(r.name) === bare) && !single.some(r => norm(r.name) === bare);
+  return clash || !single.length ? {hits: [], groups: groups.map(r => r.name)} : {hits: best(single)};
+}
+
 // The open chat is this person's only if their exact name is shown at the top, outside the chat list.
 function headerIs(doc, rowSelector, name) {
+  const listRight = Math.max(0, ...[...doc.querySelectorAll(rowSelector)].map(e => e.getBoundingClientRect?.().right || 0));
   return [...doc.querySelectorAll("h1, h2, h3, span, div")].some(e => {
     if (norm(e.textContent) !== norm(name) || e.closest(rowSelector)) return false;
     const r = e.getBoundingClientRect();
-    return r.width > 0 && r.top >= 0 && r.top < 180;
+    return r.width > 0 && r.top >= 0 && r.top < 180 && r.left >= listRight;  // not a name above the list
   });
 }
 
 async function run(doc, host, task, pause = 2000) {
   const [site, selector] = SITES[host];
   const box = () => BOXES[site] && doc.querySelector(BOXES[site]);
-  const boxText = () => norm(box() ? textOf(box()) : "");
+  // Some sites draw typed emoji as pictures; their alt text is the emoji.
+  const typed = n => n.nodeType === 3 ? n.data : n.tagName === "IMG" ? n.alt || "" : [...n.childNodes].map(typed).join("");
+  const boxText = () => norm(!box() ? "" : box().querySelector?.("img[alt]") ? typed(box()) : textOf(box()));
   const squash = s => s.replace(/\s/g, "");
   const same = () => site === "gmail" ? squash(boxText()).startsWith(squash(norm(task.text)))  // a signature may follow
     : squash(boxText()) === squash(norm(task.text));
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const rightChat = () => site === "gmail" || headerIs(doc, selector, task.name);
+  const rightChat = () => site === "gmail" || (headerIs(doc, selector, task.name)
+    && !(task.single && groupOpen(doc, site, selector)));  // a group with the same name was opened
 
   if (task.kind === "ping") return {ok: true};
   if (task.kind === "open") {
     let rows = [];
     for (let i = 0; i < 10 && !rows.length; i++) {
-      rows = rowsOf(doc, host).map(e => [e, linesOf(e)[0] || ""]).filter(r => r[1]);
+      rows = rowsOf(doc, host).map(e => ({row: e, name: linesOf(e)[0] || "", kind: kindOf(e, site)})).filter(r => r.name);
       if (!rows.length) await wait(pause / 2);
     }
     if (!rows.length) return {ok: false, error: "Could not find the chat list on this page"};
-    let hits = rows.filter(r => norm(r[1]) === norm(task.name));
-    if (!hits.length) hits = rows.filter(r => norm(r[1]).includes(norm(task.name)));
+    const {hits, groups, wantGroup, any} = pick(rows, task.name, task.anyKind);
+    if (groups?.length) return {ok: false, groups: groups.slice(0, 5)};
     if (!hits.length) return {ok: false, error: "No chat with that name in the list"};
-    if (hits.length > 1) return {ok: false, choices: hits.slice(0, 5).map(r => r[1])};
-    const [row, name] = hits[0];
+    if (hits.length > 1) return {ok: false, choices: hits.slice(0, 5).map(r => r.name)};
+    const {row, name, kind} = hits[0];
     for (const type of ["mousedown", "mouseup"]) row.dispatchEvent(new (doc.defaultView.MouseEvent)(type, {bubbles: true}));
     row.click();
     await wait(pause);
-    return headerIs(doc, selector, name) ? {ok: true, name} : {ok: false, error: "Could not make sure the right chat opened"};
+    if (!headerIs(doc, selector, name)) return {ok: false, error: "Could not make sure the right chat opened"};
+    const found = groupOpen(doc, site, selector) ? "group" : kind;
+    if (found === "group" && !wantGroup && !any) return {ok: false, groups: [name]};
+    return {ok: true, name, chat: found};
   }
   if (task.kind === "read") {
     if (!rightChat()) return {ok: false, error: "A different chat is open"};
-    const messages = [...doc.querySelectorAll(MESSAGES[site])].map(e => linesOf(e).join(": ").slice(0, 300)).filter(Boolean).slice(-8);
+    let messages = [];
+    for (let i = 0; i < 8 && !messages.length; i++) {  // the history may still be loading
+      const all = [...doc.querySelectorAll(MESSAGES[site])];
+      messages = all.filter(e => !all.some(o => o !== e && o.contains?.(e)))  // one element per message
+        .map(e => linesOf(e).join(": ").slice(0, 300)).filter(Boolean).slice(-8);
+      if (!messages.length) await wait(pause / 2);
+    }
     return messages.length ? {ok: true, messages} : {ok: false, error: "Could not find the messages on this page"};
   }
   if (task.kind === "focus") {
@@ -99,11 +155,11 @@ async function run(doc, host, task, pause = 2000) {
     box().focus();
     return doc.hasFocus() ? {ok: true} : {ok: false, error: "Click inside the chat page first, then try again"};
   }
-  if (task.kind === "sent") return {ok: site === "gmail" ? !box() : !boxText()};
+  if (task.kind === "sent") return {ok: site === "gmail" ? !box() : !!box() && !boxText()};
   return {ok: false, error: "Unknown task"};
 }
 
-if (typeof module !== "undefined") module.exports = {readChats, headerIs, run};
+if (typeof module !== "undefined") module.exports = {readChats, headerIs, kindOf, pick, run};
 else {
   const [site] = SITES[location.host] || [];
   const tell = data => new Promise(r => chrome.runtime.sendMessage(data, r));
