@@ -45,6 +45,28 @@ Without Gemini: typing works, voice needs a fixed language (pick it in the Conve
 3. In the **CONVERSATION** box (bottom middle), change **Auto detect** to your language. It is saved. With a fixed language, voice commands can also fall back to the local AI.
 4. Say "Jarvis, open Notepad", or press **Ctrl+Alt+C** and type. Quit with **Ctrl+Alt+K**.
 
+## What each feature needs
+After Step 5, set up only what you want. "Restart JARVIS" means quit with Ctrl+Alt+K, then double-click `run.bat`.
+
+| Feature | What you must set up | How |
+|---|---|---|
+| Voice, typing, opening apps and websites | Microphone permission (voice only) | Steps 1-5 |
+| Read and write Messenger, Instagram, Zalo | `chat_extension`, signed-in tabs | [Messages](#messages-mail-and-calls-optional) |
+| Calls on Messenger, Instagram, Zalo | The above, **pop-ups allowed**, browser microphone and camera | [Allow calls](#allow-calls-pop-ups-microphone-camera) |
+| WhatsApp list | `chat_extension`, signed in at https://web.whatsapp.com | [Messages](#messages-mail-and-calls-optional) |
+| Gmail | `chat_extension`, `EMAIL_USER`; app password optional | [Gmail](#gmail-account) |
+| Read web pages, Google Maps, fill forms | `extension` | [Browser control](#browser-control-optional) |
+| Always the same Chrome profile | `CHROME_PROFILE` | [Profile](#always-open-the-same-chrome-profile-optional) |
+| Private summaries, backup AI | Ollama, `OLLAMA_MODEL` | [Ollama](#local-ai-with-ollama-optional) |
+| Calendar from Google or Outlook | `ICS_URLS` | [Calendar](#calendar-links-ics_urls) |
+| Control from your phone | Telegram bot, token and chat ID | [Telegram](#telegram-remote-control) |
+| Spotify search | Spotify app installed and signed in | [Music](#music-and-video) |
+| Screen and webcam questions | Gemini key; camera permission for the webcam | Steps 4-5 |
+| Intruder guard | Webcam, your registered face | [Guard](#intruder-guard-optional) |
+| Keyboard colors, fan | ASUS laptop, G-Helper | [ASUS](#asus-laptops) |
+| Page opened by study mode | `STUDY_URL` | [Study page](#study-page-study_url) |
+| Commands from your own programs | `JARVIS_API_TOKEN` | [Local API](#local-api-jarvis_api_token) |
+
 ## Small reactor and self check
 - **SHRINK**, Esc or Ctrl+Alt+H shrinks JARVIS to a small reactor. **Click** it to reopen, **drag** it to move it, right-click for the menu.
 - A 4.5 second start animation with sound plays; click to skip. With **LITE ON** it is skipped from the next start.
@@ -72,10 +94,30 @@ You can use a Chrome profile you already have, where you are signed in. Or, to k
 
 ## Messages, mail and calls [OPTIONAL]
 ### Set up
-1. Open `chrome://extensions` (Edge: `edge://extensions`) > **Developer mode** > **Load unpacked** > choose the `chat_extension` folder. Load the `extension` folder the same way (see "Browser control").
-2. Sign in to https://www.facebook.com/messages, https://www.instagram.com/direct/inbox/, https://chat.zalo.me and https://mail.google.com. Reload each tab once (F5). If Messenger asks for a PIN to restore chats, type it.
-3. In `.env` set the Chrome profile (see "Always open the same Chrome profile").
-4. For calls: open `chrome://settings/content/popups` and add `[*.]facebook.com`, `[*.]instagram.com` and `chat.zalo.me` under **Allowed** (the lower list, not "Not allowed"). Allow the microphone when the call window asks.
+**1. Load the two extensions** (in the browser profile where you are signed in):
+1. Type `chrome://extensions` in the address bar (Edge: `edge://extensions`) and press Enter.
+2. Switch on **Developer mode** (top right in Chrome, left side in Edge).
+3. Click **Load unpacked** and choose the `chat_extension` folder inside the JARVIS folder.
+4. Click **Load unpacked** again and choose the `extension` folder.
+5. Check that both are switched on. Do not move or delete those folders.
+
+**2. Sign in and reload.** Start JARVIS, open the sites you use, sign in, then press **F5** on each tab: https://www.facebook.com/messages, https://www.instagram.com/direct/inbox/, https://chat.zalo.me, https://web.whatsapp.com, https://mail.google.com. If Messenger asks for a PIN to restore chats, type it.
+
+**3. Choose the profile:** see [Always open the same Chrome profile](#always-open-the-same-chrome-profile-optional).
+
+**4. Test:** say "check ig" or "xem tin nhắn mess". You should get a list.
+
+### Allow calls (pop-ups, microphone, camera)
+Calls open in a new window, which the browser blocks unless you allow it.
+
+1. Type `chrome://settings/content/popups` (Edge: `edge://settings/content/popups`) and press Enter.
+2. Find the list of sites **allowed** to send pop-ups (not the blocked list) and click **Add**.
+3. Add these one at a time: `[*.]facebook.com`, `[*.]instagram.com`, `chat.zalo.me`.
+4. Open each site, click the icon at the left of the address bar > **Site settings**, and set **Microphone** and **Camera** to **Allow**.
+5. Windows: Settings > Privacy & security > Microphone and Camera > allow desktop apps.
+6. Test with a friend who expects it: "gọi cho <name> trên messenger", then **ok**.
+
+If nothing happens, look for a blocked pop-up icon at the right of the address bar and choose **Always allow**. JARVIS only presses the call button: you talk and hang up yourself. No call button was found in Zalo Web.
 
 ### Gmail account
 | `.env` setting | Meaning |
@@ -228,11 +270,30 @@ JARVIS trusts only the first helper that connects. After reinstalling it or chan
 Use one browser with the helper at a time. It can read the page you are viewing when you ask, and that text goes to the AI. Do not use it on banking pages.
 
 ## Other extras [all OPTIONAL]
-- **ASUS keyboard colors:** install [G-Helper](https://github.com/seerge/g-helper/releases) and keep it running. ASUS laptops only.
-- **Offline voice:** Settings > Time & language > Speech > Add voices.
-- **Gmail:** turn on 2-Step Verification, create an app password at https://myaccount.google.com/apppasswords, put your address in `EMAIL_USER` and that password in `EMAIL_PASS`.
-- **Telegram:** message @BotFather, send `/newbot`, put the token in `TELEGRAM_BOT_TOKEN` and your chat ID in `TELEGRAM_CHAT_ID`. To find your chat ID, send your bot a message and, before putting the token in `.env`, open `https://api.telegram.org/bot<TOKEN>/getUpdates` and look for `chat` > `id`. Anyone who gets the token is a risk; shutdown, restart and sleep wait for you to send `confirm`.
-- **Start with Windows:** say "start with Windows".
+To edit a setting: right-click `.env` > Open with > Notepad, type right after `=`, save, restart JARVIS.
+
+### Gmail app password (`EMAIL_PASS`)
+Only needed to read mail without the Gmail tab.
+1. Turn on **2-Step Verification** in your Google Account > Security.
+2. Open https://myaccount.google.com/apppasswords, type the name `JARVIS`, click **Create**.
+3. Copy the 16 characters into `EMAIL_PASS=` without spaces, and put your address in `EMAIL_USER=`.
+
+School or work accounts may not offer app passwords: leave `EMAIL_PASS` empty.
+
+### Calendar links (`ICS_URLS`)
+- **Google Calendar** (on a computer): gear > Settings > click your calendar on the left > **Integrate calendar** > copy **Secret address in iCal format**.
+- **Outlook on the web:** Settings > Calendar > Shared calendars > **Publish a calendar** > copy the **ICS** link.
+
+Paste it as `ICS_URLS=link1,link2`, then ask "what is on my calendar today?". Anyone with a secret link can read that calendar, so do not share it.
+
+### Telegram remote control
+1. In Telegram, open **@BotFather**, send `/newbot`, choose a name and a username ending in `bot`. Copy the token.
+2. Open your new bot and send it any message, for example `hi`.
+3. In a browser open `https://api.telegram.org/bot<TOKEN>/getUpdates` (replace `<TOKEN>`). Find `"chat":{"id":123456789` and copy the number.
+4. Set `TELEGRAM_BOT_TOKEN=` and `TELEGRAM_CHAT_ID=`, then restart JARVIS.
+5. Send `/status` to your bot.
+
+The PC must be on with JARVIS running. Only your chat ID is obeyed. Anyone with access to your Telegram or the token is a risk.
 
 ### Telegram commands
 | Send to your bot | Result |
@@ -246,13 +307,29 @@ Use one browser with the helper at a time. It can read the page you are viewing 
 
 Any other text is run as a normal command.
 
+### ASUS laptops
+Install [G-Helper](https://github.com/seerge/g-helper/releases), run it **not** as administrator and keep it running. Then say "keyboard breathing red" or "set the fan to silent". If G-Helper is not found, set `GHELPER_EXE=` to the full path, for example `C:\Tools\GHelper.exe`.
+
+### Study page (`STUDY_URL`)
+Set a full address, for example `STUDY_URL=https://classroom.google.com`. "study mode" opens it.
+
+### Offline voice and Start with Windows
+- **Offline voice:** Settings > Time & language > Speech > Add voices.
+- **Start with Windows:** say "start with Windows"; "do not start with Windows" turns it off.
+
+### Local API (`JARVIS_API_TOKEN`)
+Advanced. Set a long random text as the token and restart. Programs on this PC can then send commands, for example from PowerShell:
+```
+Invoke-RestMethod -Uri http://127.0.0.1:5050/command -Method Post -Headers @{Authorization="Bearer YOUR_TOKEN"} -Body '{"command":"open Notepad"}'
+```
+
 ## All settings in `.env`
 Paste right after `=`, no spaces or quotes. Restart JARVIS after changes. Empty means off or default.
 
 | Setting | What it is for |
 |---|---|
 | `GEMINI_API_KEY` | Main AI: voice and screen questions (recommended) |
-| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY` | Other paid AIs |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY` | Other paid AIs: [Step 4](#step-4-get-an-ai-key-required-at-least-one) |
 | `EMAIL_USER`, `EMAIL_PASS` | Gmail address, and optional app password |
 | `CHROME_PROFILE`, `GMAIL_PROFILE` | Chrome profile for websites, and for Gmail if different |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Remote control from your phone |
@@ -260,10 +337,10 @@ Paste right after `=`, no spaces or quotes. Restart JARVIS after changes. Empty 
 | `STUDY_URL` | Page opened by study mode |
 | `GHELPER_EXE` | Path to `GHelper.exe` (ASUS only, usually empty) |
 | `JARVIS_API_TOKEN` | Lets programs on this PC send commands on port 5050. Leave empty |
-| `JARVIS_DATA_DIR` | Data and log folder (default: `data`) |
+| `JARVIS_DATA_DIR` | Full path of another data and log folder (default: `data`) |
 | `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL`, `DEEPSEEK_MODEL` | Use another model |
-| `OLLAMA_MODEL` | Local model name |
-| `EXTENSION_ORIGIN` | Which browser helper to trust (leave empty) |
+| `OLLAMA_MODEL` | Local model name: [Ollama](#local-ai-with-ollama-optional) |
+| `EXTENSION_ORIGIN` | Which browser helper to trust (leave empty; otherwise `chrome-extension://<ID>` of the `extension` folder) |
 
 ## Commands for the command window (cmd)
 | Command | What it does |
