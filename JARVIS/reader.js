@@ -19,16 +19,20 @@ const MESSAGES = {
   zalo: '.chat-message, [class*="chat-item"], [id^="bb_msg_id"]',
 };
 const TIME = /^(\d+\s*(giây|phút|giờ|ngày|tuần|s|m|h|d|w)( trước)?|vài giây|hôm qua|yesterday|\d{1,2}[:\/]\d{2}(\/\d+)?|·)$/i;
+// Online status and unread labels are not the person's name or message.
+const STATUS = /^(đang hoạt động|hoạt động .{1,30}trước|đang online|online|active( now| .{1,20}ago)?|tin nhắn chưa đọc:?|chưa đọc|unread( message)?:?)$/i;
 const norm = s => (s || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 const textOf = e => e.innerText || e.textContent || "";
-const linesOf = e => textOf(e).split("\n").map(s => s.trim()).filter(s => s && !TIME.test(s));
+const chatLines = e => { const l = linesOf(e); return l.length > 2 && /^\d{1,2}\+?$/.test(l[l.length - 1]) ? l.slice(0, -1) : l; };  // unread badge
+const linesOf = e => textOf(e).split("\n")
+  .map(s => s.trim().replace(/\s*·\s*\d+\s*(giây|phút|giờ|ngày|tuần|s|m|h|d|w)( trước)?$/i, "").trim()).filter(s => s && !TIME.test(s) && !STATUS.test(s.normalize("NFC")));
 
 function readChats(doc, host, path) {
   const [site, selector] = SITES[host] || [];
   if (!selector || (site === "messenger" && !path.startsWith("/messages")) || (site === "instagram" && !path.startsWith("/direct"))) return null;
   const found = [...doc.querySelectorAll(selector)].slice(0, 20);
   const rows = found.map(e => textOf(e).replace(/\s+/g, " ").trim().slice(0, 200)).filter(Boolean);
-  const items = found.map(linesOf).filter(l => l.length).map(l => [l[0], l.slice(1).join(" ").slice(0, 160)]);
+  const items = found.map(chatLines).filter(l => l.length).map(l => [l[0], l.slice(1).join(" ").slice(0, 160)]);
   const count = /^\((\d+)\+?\)/.exec(doc.title);
   return {site, rows, items, unread: count ? Number(count[1]) : 0};
 }

@@ -130,7 +130,7 @@ class Speaker:
             return False
 
 def answer_word(text):
-    return WAKE.sub("", text).lower().strip(" ,.!。！")
+    return " ".join(re.sub(r"[,.!。！]", " ", WAKE.sub("", text)).lower().split())
 
 def is_answer(text):
     return answer_word(text) in tools.YES + tools.NO

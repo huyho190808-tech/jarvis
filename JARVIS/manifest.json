@@ -1,4 +1,4 @@
-{"manifest_version": 3, "name": "JARVIS chat reader", "version": "2.0",
+{"manifest_version": 3, "name": "JARVIS chat reader", "version": "2.1",
  "host_permissions": ["http://127.0.0.1:5057/*"],
  "background": {"service_worker": "background.js"},
  "content_scripts": [{"matches": ["https://web.whatsapp.com/*", "https://www.facebook.com/messages*", "https://www.instagram.com/direct/*", "https://chat.zalo.me/*", "https://mail.google.com/*"], "js": ["reader.js"]}]}

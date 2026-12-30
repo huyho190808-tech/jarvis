@@ -12,7 +12,7 @@ last_external = None      # last focused window that is not Jarvis
 tainted = False           # True after reading mail or the screen in the current request
 RISKY = (r"delete|remove|send|\bpay|buy|purchase|order|submit|format|uninstall|confirm|xóa|xoá|gửi|thanh toán|mua|gỡ|"
          r"删除|发送|支付|购买|削除|送信|購入|삭제|보내기|결제|supprimer|envoyer|payer|löschen|senden|kaufen|eliminar|enviar|pagar|удалить|отправить|купить")
-YES = ("confirm", "yes confirm", "yes", "ok", "oke", "okay", "okie", "ok gửi đi", "oke gửi đi", "gửi đi", "làm đi", "được rồi", "xác nhận", "đồng ý", "确认", "確認", "확인", "confirmer", "bestätigen", "confirmar", "подтверждаю", "confermo")
+YES = ("confirm", "yes confirm", "yes", "ok", "oke", "okay", "okie", "ok gửi đi", "oke gửi đi", "gửi đi", "làm đi", "được rồi", "gửi", "gửi luôn", "ok luôn", "oke luôn", "ok gửi", "oke gửi", "đồng ý gửi", "xác nhận đi", "confirm đi", "xác nhận", "đồng ý", "确认", "確認", "확인", "confirmer", "bestätigen", "confirmar", "подтверждаю", "confermo")
 NO = ("cancel", "no", "khoan", "đừng gửi", "không gửi", "stop", "hủy", "huỷ", "không", "thôi", "取消", "キャンセル", "취소", "annuler", "abbrechen", "cancelar", "отмена", "annulla")
 
 def ps(command, timeout=10):

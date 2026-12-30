@@ -3,6 +3,7 @@ import json, logging, os, queue, threading, time, unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import config, features, tools
 
+announced = set()  # (site, name, preview) already announced, so a redrawn list stays quiet
 latest = {}  # site -> {"rows", "items", "unread", "time"}; kept in memory only
 _tasks, _results, _lock, _next = {}, {}, threading.Lock(), [0]  # work for the page: the extension polls for it
 
@@ -59,6 +60,9 @@ def update(data):
         return
     if items and (new := _new_message(before.get("items", []), items)):
         name, preview = new
+        if (site, name, preview) in announced:
+            return
+        announced.add((site, name, preview))
         text = f"Tin mới trên {site} từ {name}: {preview}" if config.settings["language"] in ("vi", "auto") else f"New on {site} from {name}: {preview}"
         if site != "whatsapp" and not tools.waiting():
             import messaging
