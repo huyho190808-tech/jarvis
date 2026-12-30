@@ -94,3 +94,11 @@ for text in ("đọc tin nhắn của Lan trên mess", "tóm tắt tin nhắn c�
 del os.environ["OLLAMA_MODEL"]
 assert fast.match("đọc tin nhắn của Lan trên ig") and not fast.match("tóm tắt tin nhắn mess")
 print("MESSAGE COMMAND TESTS PASSED")
+
+# notes can be deleted, only after confirmation
+features.remember("delete me")
+assert fast.match("xóa hết ghi chú") and fast.match("hủy tất cả lời nhắc") and fast.match("clear all notes")
+assert features.forget_notes("delete me")["needs_confirmation"] and features.recall("delete me")["notes"]
+assert tools.resolve(True)["deleted"] == 1 and not features.recall("delete me")["notes"] and features.recall("green tea")["notes"]
+features.forget_notes(all=True); tools.resolve(True); assert not features.recall()["notes"]
+print("NOTE TESTS PASSED")
