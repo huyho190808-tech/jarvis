@@ -143,3 +143,12 @@ tools.resolve(True); assert len(features.reminders()) == 1
 assert features.set_reminder("c", minutes=1)["ok"]  # a plain reminder needs no confirmation
 tools.tainted = False
 print("TIMED ACTION TESTS PASSED")
+
+# the alarm uses the volume that was asked for
+levels, played[:] = [], []
+tools.set_volume = levels.append; tools.play_youtube = played.append
+features.config.save("reminders.json", [])
+assert features.set_reminder("wake", minutes=1, youtube="song", volume=60)["ok"]
+saved = features.reminders(); saved[0]["due"] = "2000-01-01T00:00:00"; features.config.save("reminders.json", saved); features.fire_due()
+assert levels == [60] and played == ["song"]
+print("ALARM VOLUME TEST PASSED")
