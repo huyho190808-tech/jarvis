@@ -47,10 +47,24 @@ def post(origin):
     except urllib.error.HTTPError as e: return e.code
 assert [post(o) for o in ("chrome-extension://a", "chrome-extension://b", "https://x")] == [200, 403, 403]
 
-# wrong tab in front: nothing is read
-tools.open_url = lambda u: {"ok": True}; webapps.time = M(time=lambda: 0)
-tools._target = lambda: 1; tools._title = lambda h: "My bank"; control.web_read = M()
-assert not webapps.read_inbox("whatsapp")["ok"] and not control.web_read.called
+# the tab does not answer: nothing is read
+import chatreader, messaging
+real_ask = chatreader.ask_page
+tools.open_url = lambda u: {"ok": True}; features.hud = lambda m: None
+chatreader.ask_page = lambda site, task, timeout=10: {"ok": False, "error": "silent"}
+assert not webapps.read_inbox("whatsapp")["ok"] and not tools.private_now
+
+# the list is asked from the page, "ig" included
+asked = []
+def fake_ask(site, task, timeout=10):
+    asked.append((site, task["kind"]))
+    return {"ok": True, "rows": ["Lan hello"], "items": [["Lan", "hello"]]}
+chatreader.ask_page = fake_ask
+assert webapps.read_inbox("ig")["chats"] == ["Lan hello"] and ("instagram", "list") in asked
+chatreader.latest.clear()
+assert features.read_gmail()["chats"] and ("gmail", "list") in asked and "gmail" not in chatreader.latest
+chatreader.ask_page = real_ask
+tools.private_now = tools.tainted = False
 
 # private text keeps later requests protected
 bot = brain.Brain(lambda *a: None); bot.client = None; control.other = lambda: True
@@ -72,3 +86,11 @@ assert fast.match("tóm tắt tin nhắn whatsapp") and fast.match("summarize my
 sys.modules["requests"].post.return_value.json.return_value = {"choices": [{"message": {"content": "ok"}}]}
 assert chatreader.local_summary("whatsapp")["say"] == "ok"
 print("CHAT TESTS PASSED")
+
+# quick commands for messages
+for text in ("đọc tin nhắn của Lan trên mess", "tóm tắt tin nhắn của Lan trên ig", "check ig", "xem tin nhắn mess",
+             "tóm tắt tin nhắn trên instagram", "đọc tin nhắn bên zalo", "kiểm tra gmail", "check my ig messages"):
+    assert fast.match(text), text
+del os.environ["OLLAMA_MODEL"]
+assert fast.match("đọc tin nhắn của Lan trên ig") and not fast.match("tóm tắt tin nhắn mess")
+print("MESSAGE COMMAND TESTS PASSED")
