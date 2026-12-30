@@ -73,8 +73,9 @@ _rem_lock = threading.RLock()
 def reminders():
     return config.load("reminders.json", [])
 
-def set_reminder(message: str, minutes: float = 0, when: str = "", open_meeting: bool = False, youtube: str = "") -> dict:
-    """Remind the user after some minutes, or at 'when' (YYYY-MM-DDTHH:MM). open_meeting=true also opens a new Google Meet then. youtube: what to play on YouTube then, for a wake-up alarm with music."""
+def set_reminder(message: str, minutes: float = 0, when: str = "", open_meeting: bool = False, youtube: str = "",
+                 website: str = "", task: str = "") -> dict:
+    """Remind the user after some minutes, or at 'when' (YYYY-MM-DDTHH:MM). open_meeting=true also opens a new Google Meet then. youtube: what to play on YouTube then, for a wake-up alarm with music. website: a site name or https address to open then. task: a request for JARVIS to carry out then, such as writing an email; sending still waits for the user's 'ok'. minutes may be a fraction (0.5 is 30 seconds)."""
     try:
         due = datetime.fromisoformat(when) if when else datetime.now() + timedelta(minutes=minutes)
     except ValueError:
@@ -83,10 +84,19 @@ def set_reminder(message: str, minutes: float = 0, when: str = "", open_meeting:
         due = due.astimezone().replace(tzinfo=None)
     if due <= datetime.now():
         return {"ok": False, "error": "That time is not in the future"}
+    def save():
+        return _save_reminder(due, message, open_meeting, youtube, website, task)
+    # after reading messages or web pages, an action for later is confirmed first
+    if tools.tainted and (youtube or website or task):
+        return tools.ask_confirm(f"at {due:%H:%M} run: {task or website or youtube}"[:120], save)
+    return save()
+
+def _save_reminder(due, message, open_meeting, youtube, website, task):
     with _rem_lock:
         items = reminders()
         new = {"id": max((r["id"] for r in items), default=0) + 1, "due": due.isoformat(timespec="seconds"),
-               "message": message, "meet": open_meeting, "youtube": youtube}
+               "message": message, "meet": open_meeting, "youtube": youtube,
+               "website": website, "task": task}
         config.save("reminders.json", items + [new])
     return {"ok": True, "id": new["id"], "due": new["due"]}
 
@@ -122,6 +132,14 @@ def fire_due():
             except Exception:
                 logging.exception("alarm volume")
             tools.play_youtube(r["youtube"])
+        if site := r.get("website"):
+            if site.startswith(("http://", "https://")):
+                tools.open_url(site)
+            else:
+                import webapps
+                webapps.open_site(site, True)
+        if r.get("task"):  # the prefix also keeps a task from ever counting as "ok"
+            submit("[hẹn giờ] " + r["task"], None, True)
 
 # ---------- calendar ----------
 def _events():
