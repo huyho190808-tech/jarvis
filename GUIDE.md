@@ -89,7 +89,7 @@ Check the **From** line before saying ok.
 ### Commands
 - "xem tin nhắn mess", "check ig", "kiểm tra gmail": the inbox list.
 - "đọc tin nhắn của Mẹ trên zalo": after **ok**, reads the last messages. The other person may see it as read.
-- "nhắn cho Mẹ trên zalo là tối nay con về muộn": writes the message into the chat box. **ok** sends it, **cancel** leaves it there.
+- "nhắn cho Mẹ trên zalo là tối nay con về muộn": the AI turns your points into a polite message and puts it in the chat box. **Read it**, then **ok** sends it, **cancel** leaves it there.
 - "gửi mail cho ten@example.com xin nghỉ học thứ sáu": opens a Gmail draft. **ok** sends it.
 - "gọi cho Huy Ho trên messenger", "gọi video cho Lan trên ig": after **ok**, presses the call button. No call button was found in Zalo Web.
 - "nhớ rằng giáo sư Dương có email duong@example.edu": then "gửi mail cho giáo sư Dương ..." is enough. Type addresses rather than saying them. "xóa hết ghi chú" deletes these too.
@@ -109,6 +109,61 @@ Off by default. "bật thông báo tin nhắn" turns them on, "tắt thông báo
 | No chat with that name | Use the exact name on screen, or open that chat yourself and ask again |
 
 Still failing: type "chẩn đoán instagram <name>" (or `messenger`, `zalo`). It writes `data\diagnose_<site>.txt` with the page layout and where that name appears. Read it before sharing it.
+
+## Everything else you can ask
+Apart from the fast commands, these need an AI key. Use your own words.
+
+### Buttons on the screen
+| Button | What it does |
+|---|---|
+| MIC / VOICE | Turn listening / spoken replies on or off |
+| LOOK, WEBCAM | Ask the AI to describe the screen or the camera picture |
+| GMAIL, AGENDA | Unread mail, today's events |
+| COLORS | Pick one of 28 colors |
+| HUSH / STOP | Stop talking / cancel a plan |
+| LOCK, SHRINK, LITE | Lock the PC, small reactor, lighter graphics |
+| WEBCAM ⇄ | Switch the live view between screen and camera |
+
+You can also use the Google search box, click a quick link or an open window, and copy a reply with ⧉.
+
+### Music and video
+- "play lofi music on YouTube" opens the first result.
+- "find Shape of You on Spotify" needs the Spotify app. It only shows the search results: **press Play yourself**.
+- "pause", "next song", "previous song" work with the player that has the media keys.
+
+### Screen, camera, windows
+- "what is on my screen?" and "what do you see on the webcam?" send the picture to the AI. Do not use them with private things in view. Needs a Gemini key.
+- "take a screenshot" saves `data\screenshot.png`; "open the snipping tool" lets you select an area.
+- "minimize Notepad", "snap Chrome to the left", "close Notepad" (closing asks first).
+- "remember my Downloads folder as homework", then "open homework" (give the full path if it does not find it).
+
+### Calendar and meetings
+- "add an event on Friday at 2 pm: math exam", "what is on my calendar this week?"
+- "import the calendar on my screen" reads a timetable you have open.
+- Put `.ics` links in `ICS_URLS` to include other calendars. "start a Google Meet" opens a new meeting.
+
+### Modes (fan and keyboard color need an ASUS laptop)
+| Say | Fan | Keyboard | Brightness |
+|---|---|---|---|
+| "study mode" | silent | purple | 65% |
+| "game mode" | turbo | red | 80% |
+| "battery saver mode" | silent | off | 40% |
+
+Study mode also opens `STUDY_URL` and reads today's events. You can also say "set the fan to silent / balanced / turbo". At start-up JARVIS sets a cyan-blue keyboard color and restarts G-Helper to apply it.
+
+### Automatic power actions
+On by default: unplugging the charger lowers brightness to 50% (and sets the ASUS fan to silent); at 88°C or more the ASUS fan goes to turbo. To turn this off, quit JARVIS, open `data\settings.json` in Notepad, add `"auto_power": false` inside the braces (with a comma between entries), save and start again.
+
+### Intruder guard [OPTIONAL]
+1. Look at the webcam and say "register my face".
+2. Say "turn the intruder guard on" (or "off").
+
+An unknown face that stays about 10 seconds while the PC is being used locks it and saves a photo in `data` (also sent to Telegram if set up). Recognition is basic: it can miss a stranger or lock you out to the Windows sign-in screen. It needs the camera.
+
+### Power, radios and answers
+- "lock the computer", "shut down in 1 minute", "restart", "sleep", "cancel shutdown". Shutdown, restart and sleep ask first.
+- "turn Wi-Fi / Bluetooth on or off". Turning one off asks first; without internet the cloud AI stops.
+- "give longer answers" / "keep it short".
 
 ## Timers and alarms [OPTIONAL]
 Needs an AI key.
@@ -153,7 +208,7 @@ The **CONTEXT** column should show 16384.
 
 Typing just `ollama` opens a menu you do not need: press **Esc** to leave it.
 
-Short message commands such as "tóm tắt tin nhắn", "xem tin nhắn mess", "check ig" or "summarise my messages" then stay on your PC. Other wording may go to the cloud AI. Local AI cannot look at the screen. The spoken answer may still use the online voice.
+Short message commands such as "tóm tắt tin nhắn", "xem tin nhắn mess", "check ig" or "summarise my messages" then stay on your PC. Other wording, and writing messages or mail, may go to the cloud AI. Local AI cannot look at the screen. The spoken answer may still use the online voice.
 
 ## Zalo
 "open Zalo" opens the installed app; "open Zalo in the browser" opens the website. Messages work with **Zalo Web** (chat.zalo.me), **not the Zalo app**. No call button was found in Zalo Web, so call from the app or your phone.
@@ -178,6 +233,18 @@ Use one browser with the helper at a time. It can read the page you are viewing 
 - **Gmail:** turn on 2-Step Verification, create an app password at https://myaccount.google.com/apppasswords, put your address in `EMAIL_USER` and that password in `EMAIL_PASS`.
 - **Telegram:** message @BotFather, send `/newbot`, put the token in `TELEGRAM_BOT_TOKEN` and your chat ID in `TELEGRAM_CHAT_ID`. To find your chat ID, send your bot a message and, before putting the token in `.env`, open `https://api.telegram.org/bot<TOKEN>/getUpdates` and look for `chat` > `id`. Anyone who gets the token is a risk; shutdown, restart and sleep wait for you to send `confirm`.
 - **Start with Windows:** say "start with Windows".
+
+### Telegram commands
+| Send to your bot | Result |
+|---|---|
+| `/screenshot`, `/webcam`, `/status` | Picture of the screen or camera, or system status |
+| `/lock`, `/sleep`, `/shutdown`, `/restart`, `/cancel_power` | Power. Sleep, shutdown and restart wait for `confirm` |
+| `/turbo`, `/silent` | ASUS fan |
+| `/blind` `/unblind`, `/deaf` `/undeaf`, `/mute` `/unmute` | Screen and camera, microphone, voice off / on |
+| `/gmail` | Unread mail |
+| `/kill` | Quits JARVIS at once, without asking |
+
+Any other text is run as a normal command.
 
 ## All settings in `.env`
 Paste right after `=`, no spaces or quotes. Restart JARVIS after changes. Empty means off or default.

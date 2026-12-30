@@ -6,7 +6,7 @@
 
 > **Early release, tried on little real hardware. Please read "Before you start".**
 
-[(https://github.com/user-attachments/assets/6399386e-cc14-4f31-8360-4b4429a85005)](https://github.com/user-attachments/assets/6399386e-cc14-4f31-8360-4b4429a85005)
+https://github.com/user-attachments/assets/6399386e-cc14-4f31-8360-4b4429a85005
 
 ## Before you start
 - **Windows 10 (2004 or newer) or Windows 11, 64-bit.** Windows 7/8, macOS and Linux do not work. Windows on ARM is untested.
@@ -22,7 +22,7 @@
 5. Double-click `run.bat`. Allow microphone and camera in Windows privacy settings.
 
 ## Use
-Say "Jarvis, open Notepad" or type in the chat box, in your own language.
+Say "Jarvis, open Notepad" or type in the chat box, in your own language. The HUD also has buttons: MIC, LOOK (describe the screen), WEBCAM, GMAIL, AGENDA, COLORS, HUSH, LOCK, SHRINK, STOP, a Google search box, quick links and the Study / Gaming / Battery saver / Guard modes.
 
 - "open Facebook / WhatsApp / Zalo": opens the installed app, otherwise the website. Add "in the browser" to force the website (Messenger is always the website).
 - Messages, mail, calls, alarms and places: see the tables below.
@@ -60,13 +60,13 @@ Needs `chat_extension` loaded and the sites signed in ([setup](GUIDE.md#messages
 | "xem tin nhắn mess", "check ig", "xem tin nhắn zalo", "kiểm tra gmail" | Lists the inbox and sorts it |
 | "đọc tin nhắn của Lan trên ig" | After **ok**, opens the chat and reads the last messages (the other person may see it as read) |
 | "tóm tắt tin nhắn của Lan trên mess" | Same, summarised on this PC (needs Ollama) |
-| "nhắn cho Mẹ trên zalo là tối nay con về muộn" | Writes the message into the chat box; **ok** sends it, **cancel** leaves it there |
-| "gửi mail cho cô Ngân xin nghỉ học thứ sáu" | Opens a Gmail draft; **ok** sends it |
+| "nhắn cho Mẹ trên zalo là tối nay con về muộn" | The AI turns your points into a polite message in the chat box; **ok** sends it, **cancel** leaves it there |
+| "gửi mail cho cô Ngân xin nghỉ học thứ sáu" | The AI writes a Gmail draft ("Dear ..., Best regards,"); **ok** sends it |
 | "gọi cho Huy Ho trên messenger", "gọi video cho Lan trên ig" | After **ok**, presses the call button |
 | "nhớ rằng cô Ngân có email ngan@example.com" | Saved as a note, used when you write to her |
 | "bật / tắt thông báo tin nhắn" | New-message alerts (off by default) |
 
-Confirm words: ok, oke, okay, làm đi, gửi đi, được rồi, đồng ý, xác nhận. **Anyone near the microphone can say them.**
+Confirm words: ok, oke, okay, làm đi, gửi đi, được rồi, đồng ý, xác nhận, yes, confirm. Cancel words: cancel, no, khoan, hủy, không, thôi, stop. **Anyone near the microphone can say them.**
 
 ## Timers, alarms, places
 | Say or type | What happens |
@@ -78,6 +78,26 @@ Confirm words: ok, oke, okay, làm đi, gửi đi, được rồi, đồng ý, x
 
 Timers run **once**, and only while JARVIS is running and the PC is awake.
 
+## Music, screen, camera and more
+Except the fast commands, these need an AI key and can be phrased in your own words. Details: [GUIDE.md](GUIDE.md#everything-else-you-can-ask).
+
+| Say or type | What happens |
+|---|---|
+| "play lofi music on YouTube" | Opens the first YouTube result |
+| "find Shape of You on Spotify" | Opens the search in the Spotify app. **It does not start playing: press Play yourself** |
+| "pause", "next song", "volume up 20", "brightness 50" | Fast commands, no AI needed |
+| "what is on my screen?", "what do you see on the webcam?" | Sends that picture to the AI and answers |
+| "take a screenshot", "open the snipping tool" | Saves or snips the screen |
+| "turn on study / game / battery saver mode" | Changes brightness, and fan and keyboard color on ASUS |
+| "register my face", then "turn the intruder guard on" | Locks the PC when an unknown face uses it (basic, can be wrong) |
+| "add an event Friday 2 pm ...", "what is on my calendar today?" | Local calendar and `.ics` links |
+| "start a Google Meet" | Opens a new meeting |
+| "snap Chrome to the left", "minimize Notepad" | Window control |
+| "turn Bluetooth on / off" | Switches the radio (off asks first) |
+| "shut down in 1 minute", "cancel shutdown" | Shutdown, restart and sleep ask first |
+
+**Automatic by default on laptops:** when you unplug, brightness drops to 50% (silent fan on ASUS); at 88°C or more the ASUS fan goes to turbo. [How to turn it off](GUIDE.md#automatic-power-actions).
+
 ## More commands
 - **Multi-step tasks:** JARVIS shows a plan, waits for Confirm, and asks again before risky file or app actions. **STOP** cancels. Plans are written by an AI, so read them.
 - **Other AIs:** "ask Claude / ChatGPT / DeepSeek ...". With an API key in `.env` it answers directly. API use is billed separately from ChatGPT Plus or Claude Pro. Without a key the website opens and the prompt is pasted; you press Enter. Without a Gemini key, typed commands still work with another key.
@@ -88,7 +108,7 @@ Clipboard history (last 20 items) stays in memory. Text that looks like a passwo
 
 ## Privacy and safety
 - While the mic is on, speech is sent to Google, **including speech without the wake word**.
-- Commands, saved notes (including contacts you asked it to remember), email headers, inbox lists, the text of Google Maps results, and screenshots or webcam images you ask about go to the AI (Gemini by default). Google may use free-tier data. With Ollama, the message commands above stay on your PC. The text of a single chat is never sent to a cloud AI.
+- Commands, saved notes (including contacts you asked it to remember), email headers, inbox lists, the text of Google Maps results, and screenshots or webcam images you ask about go to the AI (Gemini by default). Google may use free-tier data. With Ollama, listing and summarising messages with the short commands stays on your PC. Writing messages and mail still goes to the main AI (the cloud AI if you have a key), including the recipient and your points. The text of a chat you ask to read is never sent to a cloud AI.
 - Spoken replies, including message summaries, alerts and chats you asked it to read, are sent to Microsoft's online voice service (edge-tts). "Fast voice" uses the Windows voice when your language is installed.
 - With Telegram set up, screenshots, webcam pictures and intruder photos travel through Telegram.
 - Weather sends your IP to ipwho.is and your location to [Open-Meteo](https://open-meteo.com) (free for non-commercial use).
