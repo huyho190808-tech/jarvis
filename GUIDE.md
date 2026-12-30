@@ -113,6 +113,8 @@ Needs the chat reader extension (reload it in `chrome://extensions` after updati
 - "check tin nhắn của Mẹ trên zalo" opens that chat and reads the last messages, after you say **ok**. The other person may see it as read.
 - "nhắn cho Mẹ trên zalo là tối nay con về muộn": JARVIS writes the message and puts it in the chat box. **ok** sends it, **cancel** leaves it there. Needs an AI key.
 - "gửi mail cho ten@example.com xin nghỉ học thứ sáu": opens a Gmail draft. **ok** sends it.
+- One person is chosen by default. For a group, say "nhóm" before its name ("nhắn cho nhóm Gia đình trên zalo ..."). "mess", "fb" and "ig" work as service names.
+- Group detection is a best guess, mostly on Messenger and Instagram. **Read the chat name before saying ok.**
 - New messages are announced from the chat list without opening the chat.
 
 Confirm words: ok, oke, okay, làm đi, gửi đi, được rồi, đồng ý, xác nhận. Anyone near the microphone can say them.
