@@ -44,6 +44,17 @@ def recall(keyword: str = "") -> dict:
     m = _memory()
     return {"ok": True, "notes": [n for n in m["notes"] if keyword.lower() in n.lower()][-15:], "folders": m["folders"]}
 
+def forget_notes(keyword: str = "", all: bool = False) -> dict:
+    """Delete saved notes that contain keyword, or all=true for every note. Saved folders stay. Waits for the user's confirmation."""
+    hit = lambda n: all or bool(keyword) and keyword.lower() in n.lower()
+    count = sum(map(hit, _memory()["notes"]))
+    if not count:
+        return {"ok": False, "error": "No matching note"}
+    def go():
+        m = _memory(); m["notes"] = [n for n in m["notes"] if not hit(n)]; config.save("memory.json", m)
+        return {"ok": True, "deleted": count}
+    return tools.ask_confirm(f"delete {count} saved note(s)", go)
+
 def relevant_notes(text, limit=8):
     """Notes sharing words with the request first, then the newest ones."""
     notes, words = _memory()["notes"], lambda s: set(re.findall(r"\w{2,}", s.lower()))
@@ -693,7 +704,7 @@ def start():
     for f in (hardware_loop, guard_loop, telegram_loop, api_loop):
         threading.Thread(target=f, daemon=True).start()
 
-ALL = [remember, remember_folder, recall, open_saved_folder, set_reminder, list_reminders, cancel_reminders, open_meet,
+ALL = [remember, forget_notes, remember_folder, recall, open_saved_folder, set_reminder, list_reminders, cancel_reminders, open_meet,
        add_event, view_schedule, import_calendar_from_screen, read_gmail, take_screenshot, snip_screen,
        look_through_webcam, register_face, set_guard, set_sense, set_keyboard, set_fan, activate_mode,
        set_hud_effect, set_reply_style, hud_window]

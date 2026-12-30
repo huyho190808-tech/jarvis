@@ -105,6 +105,10 @@ def match(text):
         return action, v if vi else e, lang
     is_ = lambda pattern: re.fullmatch(pattern, t)
 
+    if is_(r"(?:xóa|xoá) (?:hết|tất cả|toàn bộ)(?: các)? (?:ghi chú|notes?)|(?:clear|delete) all (?:my )?notes"):
+        return reply(lambda: features.forget_notes(all=True), "Vâng.", "Yes, sir.")
+    if is_(r"(?:xóa|xoá|hủy|huỷ) (?:hết|tất cả|toàn bộ)(?: các)? (?:lời nhắc|nhắc nhở|reminders?)|(?:cancel|clear|delete) all (?:my )?reminders"):
+        return reply(lambda: features.cancel_reminders(all=True), "Đang hủy lời nhắc.", "Cancelling the reminders.")
     if (found := messages(t, vi)):
         return reply(*found)
     if is_(r"tắt đèn( bàn)? phím|turn off (the )?keyboard( light| backlight)?"):
