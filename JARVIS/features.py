@@ -73,8 +73,8 @@ _rem_lock = threading.RLock()
 def reminders():
     return config.load("reminders.json", [])
 
-def set_reminder(message: str, minutes: float = 0, when: str = "", open_meeting: bool = False) -> dict:
-    """Remind the user after some minutes, or at 'when' (YYYY-MM-DDTHH:MM). open_meeting=true also opens a new Google Meet then."""
+def set_reminder(message: str, minutes: float = 0, when: str = "", open_meeting: bool = False, youtube: str = "") -> dict:
+    """Remind the user after some minutes, or at 'when' (YYYY-MM-DDTHH:MM). open_meeting=true also opens a new Google Meet then. youtube: what to play on YouTube then, for a wake-up alarm with music."""
     try:
         due = datetime.fromisoformat(when) if when else datetime.now() + timedelta(minutes=minutes)
     except ValueError:
@@ -86,7 +86,7 @@ def set_reminder(message: str, minutes: float = 0, when: str = "", open_meeting:
     with _rem_lock:
         items = reminders()
         new = {"id": max((r["id"] for r in items), default=0) + 1, "due": due.isoformat(timespec="seconds"),
-               "message": message, "meet": open_meeting}
+               "message": message, "meet": open_meeting, "youtube": youtube}
         config.save("reminders.json", items + [new])
     return {"ok": True, "id": new["id"], "due": new["due"]}
 
@@ -116,6 +116,12 @@ def fire_due():
         if r["meet"]:
             open_meet()
         say("Reminder: " + r["message"])
+        if r.get("youtube"):
+            try:  # loud enough to wake someone
+                tools.set_mute(False); tools.set_volume(70)
+            except Exception:
+                logging.exception("alarm volume")
+            tools.play_youtube(r["youtube"])
 
 # ---------- calendar ----------
 def _events():
