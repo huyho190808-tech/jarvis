@@ -279,8 +279,10 @@ async function run(doc, host, task, pause = 2000) {
     for (let i = 0; i < 4 && !found; i++) { await wait(pause / 2); found = callButton(doc, host, task.video); }
     if (!found) return {ok: false, error: "No call button found in this chat"};
     const button = found.closest('button, [role="button"], a') || found;
-    button.dispatchEvent(new (doc.defaultView.MouseEvent)("click", {bubbles: true}));
-    return {ok: true};
+    if (!button.hasAttribute("tabindex")) button.setAttribute("tabindex", "0");
+    button.focus();
+    if (doc.activeElement !== button) return {ok: false, error: "Could not select the call button"};
+    return doc.hasFocus() ? {ok: true} : {ok: false, error: "Click inside the chat page first, then try again"};
   }
   if (task.kind === "list") {
     const read = () => site === "gmail" ? mailList(doc) : chatList(doc, host);
