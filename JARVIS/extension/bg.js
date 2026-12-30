@@ -19,7 +19,13 @@ function act(c) {
   const el = [...document.querySelectorAll(q)].find(e => seen(e) && has(e));
   if (!el) return {ok: false, error: 'Not found'};
   if (c.action === 'click') el.click();
-  else { el.focus(); el.value = c.value; el.dispatchEvent(new Event('input', {bubbles: true})); }
+  else {
+    el.focus();
+    // React pages ignore a plain "el.value =", so use the browser's own setter.
+    const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set;
+    if (set) set.call(el, c.value); else el.value = c.value;
+    for (const type of ['input', 'change']) el.dispatchEvent(new Event(type, {bubbles: true}));
+  }
   return {ok: true};
 }
 let result = null, busy = false;
