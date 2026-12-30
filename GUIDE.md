@@ -4,8 +4,9 @@
 
 ## Before you begin [REQUIRED]
 - A PC with **Windows 10 (version 2004 or newer) or Windows 11, 64-bit**. To check: press the Windows key, type `winver`, press Enter; then Settings > System > About > System type.
+- Chrome, Edge or Coc Coc for messages, mail and calls.
 - Internet and a few GB of free space. Windows 7/8, Mac, Linux and phones do not work.
-- This is an early release that has **not been fully tested on real Windows PCs**. Back up important files first.
+- This is an early release with **little testing on real Windows PCs**. Back up important files first.
 
 ## Step 1. Install Python [REQUIRED]
 1. Open https://www.python.org/downloads/windows/
@@ -21,6 +22,8 @@
 ## Step 3. Install [REQUIRED]
 1. Double-click `install.bat`. If "Windows protected your PC" appears: More info > Run anyway (only if you downloaded it from the official page).
 2. Wait, possibly several minutes, until it says **Done**. If it says INSTALL FAILED, see Problems below.
+
+**Updating an older copy:** quit JARVIS, copy the new files over the old ones and choose **Replace**. Keep your `.env` file and `data` folder. Then reload both extensions in `chrome://extensions` and reload your tabs (F5). Make sure you do not end up with a `JARVIS` folder inside `JARVIS`.
 
 ## Step 4. Get an AI key [REQUIRED: at least one]
 A key is like a password that lets JARVIS use an AI. **Never show it to anyone or post screenshots of it.**
@@ -54,7 +57,7 @@ Without Gemini: typing works, voice needs a fixed language (pick it in the Conve
 
 ## Apps, websites and messages
 - "open WhatsApp" opens the app if it is in the Start menu, otherwise the website. "open WhatsApp in the browser" forces the website.
-- "summarise my Messenger messages" (or WhatsApp, Instagram; Zalo Web too with Ollama): install the browser helper below, sign in first, and keep that tab in front while it reads (about 10 seconds). Message text goes to the AI. Opening Messenger may mark the newest chat as seen.
+- To read or write messages, see [Messages, mail and calls](#messages-mail-and-calls-optional).
 
 ## Which accounts does JARVIS read? [OPTIONAL but recommended]
 **Note: JARVIS reads wherever you install the extensions.** It has no accounts of its own.
@@ -63,16 +66,66 @@ You can use a Chrome profile you already have, where you are signed in. Or, to k
 
 1. Use your existing profile, or click your picture (top right) > **Add Chrome profile** > name it **JARVIS**.
 2. In that profile, check you are signed in to the accounts you want read.
-3. Install `extension` and `chat_extension` (below) in **that profile only**.
+3. Install `extension` and `chat_extension` (below) in that profile. If Gmail is in another profile, load `chat_extension` there too, from the same folder, and set `GMAIL_PROFILE`.
 4. Make Chrome your default browser: Windows Settings > Apps > Default apps > Google Chrome.
 5. Click that profile's window before asking JARVIS to open a site.
 
-## Chat alerts and summaries [OPTIONAL]
-1. Open `chrome://extensions` > **Developer mode** > **Load unpacked** > choose the `chat_extension` folder.
-2. Sign in to WhatsApp Web, chat.zalo.me, facebook.com/messages or Instagram Direct and keep the tab open (reload it once after installing).
-3. JARVIS announces new messages, with the sender and the preview line, shown and spoken. Say "summarise my messages" for a summary, "turn off chat alerts" to stop.
+## Messages, mail and calls [OPTIONAL]
+### Set up
+1. Open `chrome://extensions` (Edge: `edge://extensions`) > **Developer mode** > **Load unpacked** > choose the `chat_extension` folder. Load the `extension` folder the same way (see "Browser control").
+2. Sign in to https://www.facebook.com/messages, https://www.instagram.com/direct/inbox/, https://chat.zalo.me and https://mail.google.com. Reload each tab once (F5). If Messenger asks for a PIN to restore chats, type it.
+3. In `.env` set the Chrome profile (see "Always open the same Chrome profile").
+4. For calls: open `chrome://settings/content/popups` and add `[*.]facebook.com`, `[*.]instagram.com` and `chat.zalo.me` under **Allowed** (the lower list, not "Not allowed"). Allow the microphone when the call window asks.
 
-Good to know: alerts and summaries use only the chat list. A conversation is opened only when you ask and confirm (see "Read and send messages"). It may miss or misread things, and in summaries without a local AI the text goes to your cloud AI. After reinstalling the extension, delete the `chat_origin` line in `data\settings.json`.
+### Gmail account
+| `.env` setting | Meaning |
+|---|---|
+| `EMAIL_USER` | The Gmail address to read and send from |
+| `GMAIL_PROFILE` | Chrome profile signed in to it, if it is not the one in `CHROME_PROFILE`; otherwise empty |
+| `EMAIL_PASS` | Optional app password. Empty: JARVIS reads the list from the Gmail tab |
+
+Check the **From** line before saying ok.
+
+### Commands
+- "xem tin nhắn mess", "check ig", "kiểm tra gmail": the inbox list.
+- "đọc tin nhắn của Mẹ trên zalo": after **ok**, reads the last messages. The other person may see it as read.
+- "nhắn cho Mẹ trên zalo là tối nay con về muộn": writes the message into the chat box. **ok** sends it, **cancel** leaves it there.
+- "gửi mail cho ten@example.com xin nghỉ học thứ sáu": opens a Gmail draft. **ok** sends it.
+- "gọi cho Huy Ho trên messenger", "gọi video cho Lan trên ig": after **ok**, presses the call button. No call button was found in Zalo Web.
+- "nhớ rằng giáo sư Dương có email duong@example.edu": then "gửi mail cho giáo sư Dương ..." is enough. Type addresses rather than saying them. "xóa hết ghi chú" deletes these too.
+
+Say the chat name as it appears on the screen. One person is chosen by default; for a group, say "nhóm" before its name. "mess", "fb" and "ig" work as service names. Group detection is a best guess, so **read the chat name before saying ok**. JARVIS always asks before sending or calling; a question expires after 90 seconds.
+
+### New message alerts
+Off by default. "bật thông báo tin nhắn" turns them on, "tắt thông báo tin nhắn" off. JARVIS says the sender and the preview line once. Keep the tabs open.
+
+### When something fails
+| What JARVIS says | What to do |
+|---|---|
+| The extension is not connected | Reload the extension, then reload the tab (F5) |
+| JARVIS is refusing this extension | Quit JARVIS, delete the `chat_origin` line in `data\settings.json`, start again |
+| The tab did not answer | Check you are signed in and on the messages page |
+| Click the chat box, then say ok | Click in that tab, then say ok |
+| No chat with that name | Use the exact name on screen, or open that chat yourself and ask again |
+
+Still failing: type "chẩn đoán instagram <name>" (or `messenger`, `zalo`). It writes `data\diagnose_<site>.txt` with the page layout and where that name appears. Read it before sharing it.
+
+## Timers and alarms [OPTIONAL]
+Needs an AI key.
+- "10 phút nữa gọi tôi dậy và bật nhạc remix trên youtube, âm lượng 60"
+- "lúc 16 giờ 30 mở tiktok" (other sites are only opened, nothing is played)
+- "30 phút nữa nhắn cho Mẹ trên zalo là con về muộn" (written at that time, sent only after **ok**)
+- "hủy tất cả lời nhắc"
+
+Each runs **once**. JARVIS must be running and the PC awake: Settings > System > Power > set **Sleep** to **Never** when plugged in, and do not close the lid. Keep a phone alarm for anything important.
+
+## Places and distances [OPTIONAL]
+Needs an AI key and the `extension` folder loaded (without it the map only opens).
+- "tìm quán lẩu ở khu Thủ Đức"
+- "chi nhánh Highlands nào gần Quận 9 và gần Thủ Đức"
+- "từ KFC Hiệp Bình đến Đại học Việt Đức bao xa"
+
+Say where you start from: "from here" can be far off on a PC. The free Gemini API has no Google Maps access, so JARVIS reads the map page in your browser. Check the map before you go.
 
 ## Local AI with Ollama [OPTIONAL]
 Recommended with 16 GB of RAM or more. Keep your Gemini key: Gemini stays the main AI, Ollama is the backup and summarises messages on your PC.
@@ -100,31 +153,16 @@ The **CONTEXT** column should show 16384.
 
 Typing just `ollama` opens a menu you do not need: press **Esc** to leave it.
 
-Only the exact commands "summarise my messages" / "tóm tắt tin nhắn" (optionally naming messenger, whatsapp, instagram or zalo) stay on your PC. Other wording may go to the cloud AI. Local AI cannot look at the screen. The spoken answer may still use the online voice.
+Short message commands such as "tóm tắt tin nhắn", "xem tin nhắn mess", "check ig" or "summarise my messages" then stay on your PC. Other wording may go to the cloud AI. Local AI cannot look at the screen. The spoken answer may still use the online voice.
 
 ## Zalo
-"open Zalo" opens the installed app; "open Zalo in the browser" opens the website. The chat reader works with **Zalo Web** (chat.zalo.me), **not the Zalo app**. Ways to try (not tested yet):
-- **App:** show the chats on screen, press Esc to shrink JARVIS, then type "look at my screen and summarise my Zalo messages". Needs a Gemini key; the screenshot is sent to Google.
-- **Web (recommended):** sign in to https://chat.zalo.me with `chat_extension` installed, then see "Read and send messages" below.
-
-## Read and send messages [OPTIONAL, new and not tested on real accounts]
-Needs the chat reader extension (reload it in `chrome://extensions` after updating) in the Chrome profile named in `CHROME_PROFILE`.
-
-- "check tin nhắn của Mẹ trên zalo" opens that chat and reads the last messages, after you say **ok**. The other person may see it as read.
-- "nhắn cho Mẹ trên zalo là tối nay con về muộn": JARVIS writes the message and puts it in the chat box. **ok** sends it, **cancel** leaves it there. Needs an AI key.
-- "gửi mail cho ten@example.com xin nghỉ học thứ sáu": opens a Gmail draft. **ok** sends it.
-- One person is chosen by default. For a group, say "nhóm" before its name ("nhắn cho nhóm Gia đình trên zalo ..."). "mess", "fb" and "ig" work as service names.
-- Group detection is a best guess, mostly on Messenger and Instagram. **Read the chat name before saying ok.**
-- New messages are announced from the chat list without opening the chat.
-
-Confirm words: ok, oke, okay, làm đi, gửi đi, được rồi, đồng ý, xác nhận. Anyone near the microphone can say them.
-Chat text is not given to the chat AI, but reading it aloud uses the online voice (Microsoft). Press VOICE to turn speech off.
+"open Zalo" opens the installed app; "open Zalo in the browser" opens the website. Messages work with **Zalo Web** (chat.zalo.me), **not the Zalo app**. No call button was found in Zalo Web, so call from the app or your phone.
 
 ## Always open the same Chrome profile [OPTIONAL]
 In the right Chrome window go to `chrome://version`, copy the last part of **Profile Path** (`Default`, `Profile 1`, ...), set `CHROME_PROFILE=` to it in `.env`, restart JARVIS.
 
 ## Browser control [OPTIONAL]
-Lets JARVIS summarise pages, open the 3rd result and fill forms.
+Lets JARVIS summarise pages, read Google Maps, open the 3rd result and fill forms.
 
 **Chrome, Edge or Coc Coc:** open `chrome://extensions` (Edge: `edge://extensions`) > switch on **Developer mode** > **Load unpacked** > select the `extension` folder. Keep that folder where it is.
 
@@ -148,7 +186,8 @@ Paste right after `=`, no spaces or quotes. Restart JARVIS after changes. Empty 
 |---|---|
 | `GEMINI_API_KEY` | Main AI: voice and screen questions (recommended) |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY` | Other paid AIs |
-| `EMAIL_USER`, `EMAIL_PASS` | Gmail address and app password, to read senders and subjects |
+| `EMAIL_USER`, `EMAIL_PASS` | Gmail address, and optional app password |
+| `CHROME_PROFILE`, `GMAIL_PROFILE` | Chrome profile for websites, and for Gmail if different |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Remote control from your phone |
 | `ICS_URLS` | Calendar `.ics` links, separated by commas |
 | `STUDY_URL` | Page opened by study mode |
