@@ -29,7 +29,7 @@ const onPage = (site, path) => !PATHS[site] || path.startsWith(PATHS[site]);
 const TIME = /^(\d+\s*(giây|phút|giờ|ngày|tuần|s|m|h|d|w)( trước)?|vài giây|hôm qua|yesterday|\d{1,2}[:\/]\d{2}(\/\d+)?|·)$/i;
 // Online status and unread labels are not the person's name or message.
 const STATUS = /^(đang hoạt động|hoạt động .{1,30}trước|đang online|online|active( now| .{1,20}ago)?|tin nhắn chưa đọc:?|chưa đọc|unread( message)?:?)$/i;
-const norm = s => (s || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+const norm = s => (s || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 const textOf = e => e.innerText || e.textContent || "";
 const chatLines = e => { const l = linesOf(e); return l.length > 2 && /^\d{1,2}\+?$/.test(l[l.length - 1]) ? l.slice(0, -1) : l; };  // unread badge
 const linesOf = e => textOf(e).split("\n")
@@ -39,11 +39,13 @@ const rectOf = e => { const r = e.getBoundingClientRect?.(); return r && r.width
 const widthOf = doc => doc.defaultView?.innerWidth || 0;
 const outer = all => all.filter(e => !all.some(o => o !== e && o.contains?.(e)));
 
+const rawLines = e => textOf(e).split("\n").filter(s => s.trim()).length;
+
 // Instagram has no links or list roles to go by: a chat is a wide, short, left-hand row with a picture and text.
 function isThread(e, doc) {
   const r = rectOf(e), width = widthOf(doc);
-  return !!r && r.width >= 200 && r.height >= 40 && r.height <= 130 && (!width || r.left < width * 0.45)
-    && !!e.querySelector?.("img, canvas") && linesOf(e).length >= 2;
+  return !!r && r.width >= 200 && r.height >= 40 && r.height <= 130 && (!width || r.left < width * 0.25)
+    && !!e.querySelector?.('img, canvas, [style*="background-image"]') && rawLines(e) >= 2 && linesOf(e).length >= 1;
 }
 
 // One element per chat: the selectors can also match parts inside a row, which looked like several people.
@@ -59,7 +61,11 @@ function rowsOf(doc, host) {
     const aside = all.filter(e => !e.closest?.('[role="main"]'));
     if (aside.length) all = aside;
   }
-  return outer(all);
+  let rows = outer(all);
+  // Zalo renamed its classes, or shows search results: go by the shape of a chat row instead.
+  if (site === "zalo" && !rows.some(e => rectOf(e) && rawLines(e) >= 2))
+    rows = outer([...doc.querySelectorAll("div")].filter(e => isThread(e, doc)));
+  return rows;
 }
 
 // Gmail: one table row per mail. Read only when asked, never on a timer.
@@ -141,13 +147,64 @@ function listRight(doc, rows) {
 
 // The open chat is this person's only if their exact name is shown at the top, outside the chat list.
 function headerIs(doc, host, name) {
-  const rows = rowsOf(doc, host), edge = listRight(doc, rows);
+  const rows = rowsOf(doc, host);
+  const box = boxOf(doc, SITES[host][0]), typing = box && rectOf(box);
+  // Without a list to measure, the message box shows where the open conversation is.
+  const edge = listRight(doc, rows) || (typing ? Math.max(1, typing.left - 250) : Infinity);
   return [...doc.querySelectorAll("h1, h2, h3, span, div")].some(e => {
     if (norm(e.textContent) !== norm(name) || rows.some(r => r.contains(e))) return false;
     const r = e.getBoundingClientRect();
     const inHeader = SITES[host][0] === "zalo" && !!e.closest("#header");  // Zalo's own title bar
     return r.width > 0 && r.top >= 0 && r.top < 180 && (inHeader || r.left >= edge);  // not a name above the list
   });
+}
+
+const boxOf = (doc, site) => BOXES[site] && doc.querySelector(BOXES[site]);
+
+const CALL = {voice: /gọi thoại|voice call|audio call|^gọi điện|^gọi$/i, video: /gọi video|cuộc gọi video|video (call|chat)/i};
+const labelOf = e => (e.getAttribute("aria-label") || e.getAttribute("title") || e.getAttribute("alt") || "").normalize("NFC").trim();
+
+// The call button in the title bar of the open conversation.
+function callButton(doc, host, video) {
+  const box = boxOf(doc, SITES[host][0]), typing = box && rectOf(box);
+  return [...doc.querySelectorAll("[aria-label], [title], [alt]")].find(e => {
+    const r = rectOf(e), label = labelOf(e);
+    return !!r && r.top >= 0 && r.top < 180 && !!typing && r.left >= typing.left - 250
+      && CALL[video ? "video" : "voice"].test(label) && (video || !/video/i.test(label));
+  });
+}
+
+// Page structure for bug reports. No message text and no names, except where the asked name appears.
+function diagnose(doc, host, name) {
+  const [site] = SITES[host];
+  const place = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(","); };
+  const tag = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id.replace(/\d+/g, "N") : "")
+    + (e.getAttribute("role") ? `[${e.getAttribute("role")}]` : "")
+    + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).slice(0, 3).join(".") : "");
+  const chain = e => { const out = []; for (let n = e; n && n !== doc.body && out.length < 5; n = n.parentElement) out.push(tag(n)); return out.join(" < "); };
+  const count = s => doc.querySelectorAll(s).length;
+  const all = [...doc.querySelectorAll("body *")];
+  const out = [`site: ${site}`, `path: ${(doc.defaultView.location.pathname || "").replace(/\d+/g, "N")}`,
+    `window: ${widthOf(doc)} x ${doc.defaultView.innerHeight}`, `chat rows found: ${rowsOf(doc, host).length}`,
+    `message box: ${boxOf(doc, site) ? place(boxOf(doc, site)) : "not found"}`, `messages found: ${messagesOf(doc, host).length}`];
+  for (const s of ['[role="button"]', '[role="listitem"]', '[role="row"]', '[role="grid"]', '[role="main"]', '[role="navigation"]',
+    'a[href*="/direct/t/"]', 'a[href*="/messages/"]', '[contenteditable="true"]', 'iframe']) out.push(`${s}: ${count(s)}`);
+  out.push("-- boxes to type in");
+  for (const e of [...doc.querySelectorAll('[contenteditable="true"], textarea')].slice(0, 5)) out.push(`${place(e)} ${chain(e)}`);
+  out.push("-- things shaped like a chat row");
+  const shaped = all.filter(e => { const r = rectOf(e); return r && r.width >= 200 && r.height >= 40 && r.height <= 130
+    && r.left < widthOf(doc) * 0.45 && e.querySelector("img, canvas") && linesOf(e).length >= 2; });
+  for (const e of outer(shaped).slice(0, 8)) out.push(`${place(e)} lines=${linesOf(e).length} ${chain(e)}`);
+  if (name) {
+    out.push("-- where the asked name appears");
+    const found = all.filter(e => norm(e.textContent).includes(norm(name)));
+    const inner = found.filter(e => !found.some(o => o !== e && e.contains(o)));
+    out.push(...(inner.length ? inner.slice(0, 8).map(e => `${place(e)} exact=${norm(e.textContent) === norm(name)} ${chain(e)}`) : ["nowhere"]));
+  }
+  out.push("-- labelled things at the top");
+  for (const e of [...doc.querySelectorAll("[aria-label], [title]")].filter(e => { const r = rectOf(e); return r && r.top < 180; }).slice(0, 20))
+    out.push(`${place(e)} ${tag(e)} ${CALL.voice.test(labelOf(e)) || CALL.video.test(labelOf(e)) ? "label=" + labelOf(e) : "label length " + labelOf(e).length}`);
+  return out.join("\n");
 }
 
 function messagesOf(doc, host) {
@@ -172,6 +229,30 @@ function locked(doc) {
   return asks ? "The page asks for your PIN to restore chats. Type it in the browser, then try again" : "";
 }
 
+// Click like a person: on what is in the middle of the row, so a handler on any level gets it.
+function press(doc, row, name) {
+  const r = row.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + (r.height || 0) / 2;
+  let target = doc.elementFromPoint?.(x, y);
+  if (!target || !row.contains(target))
+    target = [...row.querySelectorAll("*")].filter(e => norm(e.textContent) === norm(name)).pop() || row;
+  const win = doc.defaultView;
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+    const Kind = (type.startsWith("pointer") && win.PointerEvent) || win.MouseEvent;
+    target.dispatchEvent(new Kind(type, {bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y}));
+  }
+}
+
+// The site's own search field, above the chat list.
+const searchField = doc => [...doc.querySelectorAll("input")].find(e => rectOf(e)
+  && /tìm kiếm|search/i.test(`${e.getAttribute("placeholder")} ${e.getAttribute("aria-label")}`.normalize("NFC")));
+
+function type(doc, field, text) {
+  const win = doc.defaultView;
+  field.focus();
+  Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, "value").set.call(field, text);  // React ignores "value ="
+  field.dispatchEvent(new win.Event("input", {bubbles: true}));
+}
+
 async function run(doc, host, task, pause = 2000) {
   const [site] = SITES[host];
   const box = () => BOXES[site] && doc.querySelector(BOXES[site]);
@@ -191,6 +272,16 @@ async function run(doc, host, task, pause = 2000) {
     for (let i = 0; i < 10 && !right(); i++) await wait(pause / 2);  // the title comes after loading
     if (!right()) return {ok: false, error: "This Gmail tab is not " + task.account};
   }
+  if (task.kind === "diagnose") return {ok: true, report: diagnose(doc, host, task.name)};
+  if (task.kind === "call") {
+    if (!rightChat()) return {ok: false, error: "A different chat is open"};
+    let found = callButton(doc, host, task.video);
+    for (let i = 0; i < 4 && !found; i++) { await wait(pause / 2); found = callButton(doc, host, task.video); }
+    if (!found) return {ok: false, error: "No call button found in this chat"};
+    const button = found.closest('button, [role="button"], a') || found;
+    button.dispatchEvent(new (doc.defaultView.MouseEvent)("click", {bubbles: true}));
+    return {ok: true};
+  }
   if (task.kind === "list") {
     const read = () => site === "gmail" ? mailList(doc) : chatList(doc, host);
     let data = read();
@@ -199,22 +290,32 @@ async function run(doc, host, task, pause = 2000) {
       : {ok: false, error: locked(doc) || "Could not find the chat list on this page"};
   }
   if (task.kind === "open") {
+    const scan = () => rowsOf(doc, host).map(e => ({row: e, name: linesOf(e)[0] || "", kind: kindOf(e, site)})).filter(r => r.name);
     let rows = [];
     for (let i = 0; i < 10 && !rows.length; i++) {
-      rows = rowsOf(doc, host).map(e => ({row: e, name: linesOf(e)[0] || "", kind: kindOf(e, site)})).filter(r => r.name);
+      rows = scan();
       if (!rows.length) await wait(pause / 2);
     }
-    const {hits, groups, wantGroup, any} = pick(rows, task.name, task.anyKind);
-    const isOpen = (site === "zalo" ? [...doc.querySelectorAll("#header *")].some(e => norm(e.textContent) === norm(task.name))
-      : listRight(doc, rowsOf(doc, host)) > 0) && headerIs(doc, host, task.name);
+    let {hits, groups, wantGroup, any} = pick(rows, task.name, task.anyKind);
+    // the user already has this chat open: its name on top and a box to type in
+    const isOpen = !!box() && headerIs(doc, host, task.name);
     if (!hits.length && !groups?.length && isOpen && !groupOpen(doc, host)) return {ok: true, name: task.name, chat: "unknown"};
-    if (!rows.length) return {ok: false, error: locked(doc) || "Could not find the chat list on this page"};
+    const field = !hits.length && !groups?.length && searchField(doc);
+    if (field) {  // not among the chats shown: search for it. Only the exact name counts here.
+      type(doc, field, task.name.replace(/^(nhóm chat|nhóm|group chat|group) /i, ""));
+      for (let i = 0; i < 6 && !hits.length && !groups?.length; i++) {
+        await wait(pause / 2);
+        const found = pick(scan(), task.name, task.anyKind);
+        hits = found.hits.filter(r => norm(r.name) === norm(task.name.replace(/^(nhóm chat|nhóm|group chat|group) /i, "")));
+        groups = found.groups; wantGroup = found.wantGroup; any = found.any;
+      }
+    }
+    if (!rows.length && !hits.length) return {ok: false, error: locked(doc) || "Could not find the chat list on this page"};
     if (groups?.length) return {ok: false, groups: groups.slice(0, 5)};
-    if (!hits.length) return {ok: false, error: "No chat with that name in the list"};
+    if (!hits.length) return {ok: false, error: `No chat with that name among the ${rows.length} chats in the list`};
     if (hits.length > 1) return {ok: false, choices: hits.slice(0, 5).map(r => r.name)};
     const {row, name, kind} = hits[0];
-    for (const type of ["mousedown", "mouseup"]) row.dispatchEvent(new (doc.defaultView.MouseEvent)(type, {bubbles: true}));
-    row.click();
+    press(doc, row, name);
     await wait(pause);
     for (let i = 0; i < 4 && !headerIs(doc, host, name); i++) await wait(pause / 2);  // a slow page
     if (!headerIs(doc, host, name)) return {ok: false, error: locked(doc) || "Could not make sure the right chat opened"};
@@ -248,7 +349,7 @@ async function run(doc, host, task, pause = 2000) {
   return {ok: false, error: "Unknown task"};
 }
 
-if (typeof module !== "undefined") module.exports = {readChats, mailList, headerIs, messagesOf, kindOf, pick, run};
+if (typeof module !== "undefined") module.exports = {diagnose, callButton, readChats, mailList, headerIs, messagesOf, kindOf, pick, run};
 else {
   const [site] = SITES[location.host] || [];
   const tell = data => new Promise(r => chrome.runtime.sendMessage(data, r));
