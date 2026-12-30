@@ -152,3 +152,28 @@ assert features.set_reminder("wake", minutes=1, youtube="song", volume=60)["ok"]
 saved = features.reminders(); saved[0]["due"] = "2000-01-01T00:00:00"; features.config.save("reminders.json", saved); features.fire_due()
 assert levels == [60] and played == ["song"]
 print("ALARM VOLUME TEST PASSED")
+
+# calls wait for "ok"; the diagnose and call commands work without the AI
+for text in ("gọi cho Mẹ trên zalo", "gọi video cho Huy Ho trên mess", "call Lan on ig", "chẩn đoán instagram", "chẩn đoán zalo Mẹ"):
+    assert fast.match(text), text
+assert not fast.match("gọi tôi dậy lúc 17 giờ")
+assert messaging.call_contact("Mẹ", "zalo")["needs_confirmation"] and tools.waiting()[0] == "call Mẹ on zalo"
+tools.resolve(False)
+chatreader.ask_page = lambda site, task, timeout=10: {"ok": True, "report": "r"}
+messaging.time = M(sleep=lambda s: None, time=lambda: 0)
+assert messaging.diagnose("ig")["ok"] and (config.DATA / "diagnose_instagram.txt").read_text() == "r"
+print("CALL TESTS PASSED")
+
+# places and distances through Google Maps
+opened = []; tools.open_url = lambda u: opened.append(u) or {"ok": True}; features.hud = lambda m: None
+control.last_seen = 0
+r = webapps.find_places("quán lẩu", "Thủ Đức; Quận 9")
+assert r["ok"] and "pages" not in r and len(opened) == 2 and "maps/search/?api=1&query=qu%C3%A1n" in opened[0]
+assert webapps.find_places(destination="Chợ Bến Thành", origin="Thủ Đức")["ok"] and "maps/dir/?api=1&destination=" in opened[-1] and "origin=" in opened[-1]
+assert not webapps.find_places()["ok"]
+webapps.time = M(time=lambda: 0, sleep=lambda s: None)
+control.web_read = lambda: {"ok": True, "title": "x - Google Maps", "text": "25 min (10 km) " * 30}
+assert "10 km" in webapps.find_places(destination="A")["pages"][0]["text"]
+control.web_read = lambda: {"ok": True, "title": "My bank", "text": "secret " * 100}
+assert "pages" not in webapps.find_places(destination="A")
+print("MAP TESTS PASSED")
