@@ -6,7 +6,7 @@
 
 > **Early release, not yet tested on real hardware. Please read "Before you start".**
 
-(https://github.com/user-attachments/assets/6399386e-cc14-4f31-8360-4b4429a85005)
+[(https://github.com/user-attachments/assets/6399386e-cc14-4f31-8360-4b4429a85005)](https://github.com/user-attachments/assets/6399386e-cc14-4f31-8360-4b4429a85005)
 
 ## Before you start
 - **Windows 10 (2004 or newer) or Windows 11, 64-bit.** Windows 7/8, macOS and Linux do not work. Windows on ARM is untested.
