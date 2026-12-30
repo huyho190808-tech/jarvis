@@ -3,7 +3,7 @@ import functools, logging, os, re, time
 from datetime import datetime
 import config, tools, features, weather, skills, control, webapps, chatreader, messaging, language as languages
 
-SENSITIVE = {"open_url", "open_selected_link", "type_text", "press_keys", "click_element", "ask_ai", "run_routine", "set_autostart", "web_fill", "web_open_result", "set_radio", "web_search", "play_youtube", "remember", "remember_folder",
+SENSITIVE = {"open_url", "open_selected_link", "type_text", "press_keys", "click_element", "ask_ai", "run_routine", "set_autostart", "web_fill", "web_open_result", "set_radio", "web_search", "find_places", "play_youtube", "remember", "remember_folder",
              "set_guard", "register_face", "cancel_reminders", "set_sense", "hud_window", "open_path"}
 PROMPT = """You are JARVIS, a voice assistant controlling the user's Windows PC.
 Reply in the SAME language the user used, in natural spoken sentences without markdown, because replies are read aloud.
@@ -17,6 +17,8 @@ To write to someone, expand the user's points into a complete, polite message in
 for email call draft_email with 'Dear <name>,' first and 'Best regards,' last. Add no facts the user did not give. No plan needed.
 To read one chat call read_chat. For a group chat pass person as "nhóm <name>". Only the user can confirm.
 Zalo (web), Messenger and Instagram ARE supported by these two tools: never say otherwise, call the tool and report its result.
+For restaurants, shops, branches, addresses, routes and how far something is, call find_places once. No plan needed; the answer may list several places.
+To phone someone in Messenger, Instagram or Zalo call call_contact. It only presses the call button.
 When a message tool fails, tell the user its error as it is; do not guess another reason.
 Never send a message with press_keys, click_element or type_text. To retry, call draft_message again.
 To see or summarise a whole inbox ("mess", "ig", Zalo, WhatsApp) call read_inbox; for mail call read_gmail.

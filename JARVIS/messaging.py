@@ -68,12 +68,19 @@ def inbox(site):
         chatreader.latest[site] = {"rows": r["rows"], "items": [tuple(i) for i in r["items"]], "unread": 0, "time": time.time()}
     return r
 
+def _save_report(site, person, error=""):
+    report = chatreader.ask_page(site, {"kind": "diagnose", "name": person}, 10).get("report")
+    if report:
+        (config.DATA / f"diagnose_{site}.txt").write_text(f"error: {error}\n{report}", "utf-8")
+
 def _find(site, person, any_kind=False):
     if site == "gmail" or site not in SITES:
         return None, {"ok": False, "error": "service must be zalo, messenger or instagram"}
     if not (r := _show(site)).get("ok"):
         return None, r
-    r = chatreader.ask_page(site, {"kind": "open", "name": person, "anyKind": any_kind}, 20)
+    r = chatreader.ask_page(site, {"kind": "open", "name": person, "anyKind": any_kind}, 40)  # may have to search
+    if not (r.get("ok") or r.get("groups") or r.get("choices")):
+        _save_report(site, person, r.get("error"))  # ready to send when something does not work
     if r.get("groups"):
         r = {"ok": False, "error": t("Tên này là nhóm: ", "That name is a group: ") + ", ".join(r["groups"])
              + t(". Nếu đúng nhóm, hãy nói 'nhóm' trước tên.", ". If you mean the group, say 'group' before the name.")}
@@ -111,6 +118,37 @@ def read_chat(person: str, service: str = "", summary: bool = False) -> dict:
         return {"ok": False, "error": ask, "say": ask}
     verb = "summarise" if summary else "read"
     return tools.ask_confirm(f"open and {verb} the chat with {person} on {site}", lambda: read_now(site, person, summary=summary))
+
+def diagnose(site, person=""):
+    """Write the page's structure to data/diagnose_<site>.txt, to find out why a site does not work."""
+    site = site_name(site)
+    if site not in SITES or site == "gmail":
+        return {"ok": False, "error": "zalo, messenger or instagram"}
+    r = _show(site)
+    if r.get("ok"):
+        time.sleep(3)  # let the chats appear
+        r = chatreader.ask_page(site, {"kind": "diagnose", "name": person}, 20)
+    path = config.DATA / f"diagnose_{site}.txt"
+    path.write_text(r.get("report") or f"failed: {r.get('error')}", "utf-8")
+    done = t(f"Đã ghi kết quả vào {path}", f"Written to {path}")
+    return {"ok": True, "say": done}
+
+def call_contact(person: str, service: str = "", video: bool = False) -> dict:
+    """Start a voice call (video=true for video) with a person in messenger, instagram or zalo in the browser. Waits for the user's confirmation."""
+    site = site_name(service) or chatreader.site_of(person)
+    if site not in SITES or site == "gmail":
+        ask = t("Ngài muốn gọi qua Zalo, Messenger hay Instagram?", "Call on Zalo, Messenger or Instagram?")
+        return {"ok": False, "error": ask, "say": ask}
+    def go():
+        name, r = _find(site, person)
+        if not name:
+            return r
+        r = chatreader.ask_page(site, {"kind": "call", "name": name, "video": video, "single": r.get("chat") != "group"}, 15)
+        if not r.get("ok"):
+            return r
+        return {"ok": True, "say": t(f"Đã bấm nút gọi {name}. Ngài xem cửa sổ cuộc gọi.", f"I pressed the call button for {name}. Check the call window.")}
+    kind = "video call" if video else "call"
+    return tools.ask_confirm(f"{kind} {person} on {site}", go)
 
 def _paste(text):
     import pyperclip, pyautogui
@@ -185,4 +223,4 @@ def draft_email(to: str, subject: str, body: str) -> dict:
         return r
     return _ask_send("gmail", to.strip(), body, f"{to.strip()} ({subject})")
 
-ALL = [read_chat, draft_message, draft_email]
+ALL = [read_chat, draft_message, draft_email, call_contact]

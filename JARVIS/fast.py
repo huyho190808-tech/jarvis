@@ -109,6 +109,11 @@ def match(text):
         return reply(lambda: features.forget_notes(all=True), "Vâng.", "Yes, sir.")
     if is_(r"(?:xóa|xoá|hủy|huỷ) (?:hết|tất cả|toàn bộ)(?: các)? (?:lời nhắc|nhắc nhở|reminders?)|(?:cancel|clear|delete) all (?:my )?reminders"):
         return reply(lambda: features.cancel_reminders(all=True), "Đang hủy lời nhắc.", "Cancelling the reminders.")
+    if (m := is_(rf"(?:chẩn đoán|diagnose) {SITE}(?: (.+))?")):
+        return reply(lambda: messaging.diagnose(m[1], m[2] or ""), "Đang chẩn đoán, chờ một chút.", "Checking the page.")
+    if (m := is_(rf"(?:gọi( video)?(?: điện)?( video)? cho|(video )?call) (.+?) (?:trên|bên|qua|on) {SITE}")):
+        video = bool(m[1] or m[2] or m[3])
+        return reply(lambda: messaging.call_contact(m[4], m[5], video), "Chờ Ngài xác nhận.", "Waiting for your confirmation.")
     if (found := messages(t, vi)):
         return reply(*found)
     if is_(r"tắt đèn( bàn)? phím|turn off (the )?keyboard( light| backlight)?"):
