@@ -15,11 +15,11 @@ https://github.com/user-attachments/assets/6399386e-cc14-4f31-8360-4b4429a85005
 - Keyboard colors and fan modes need an ASUS laptop (colors need [G-Helper](https://github.com/seerge/g-helper), running).
 
 ## Install
-1. Install [Python 3.13 or 3.12, 64-bit](https://www.python.org/downloads/windows/), including the "py launcher".
-2. On GitHub click **Code > Download ZIP**, then **Extract All** to a folder such as `C:\JARVIS`. Do not run from inside the ZIP. Open the inner `JARVIS` folder, where `install.bat` is.
-3. Double-click `install.bat` and wait for **Done**. If SmartScreen appears, read the file, then choose More info > Run anyway.
-4. Get a key at https://aistudio.google.com/apikey, open `.env` in Notepad, paste it after `GEMINI_API_KEY=`, save.
-5. Double-click `run.bat`. Allow microphone and camera in Windows privacy settings.
+1. On GitHub click **Code > Download ZIP**, then **Extract All** to a folder such as `C:\JARVIS`. Do not run from inside the ZIP. Open the inner `JARVIS` folder.
+2. Double-click `install.bat`. If SmartScreen appears, read the file, then choose More info > Run anyway. It installs Python if needed, the libraries, asks for your Gemini key, offers Ollama and creates a desktop shortcut.
+3. For chats and calls, load `extension` and `chat_extension` in `chrome://extensions` (Developer mode > Load unpacked), sign in, and allow pop-ups.
+
+Press **Ctrl+Alt+J** (or **J** in the HUD) to talk. See [GUIDE.md](GUIDE.md) for every step.
 
 ## Use
 Say "Jarvis, open Notepad" or type in the chat box, in your own language. The HUD also has buttons: MIC, LOOK (describe the screen), WEBCAM, GMAIL, AGENDA, COLORS, HUSH, LOCK, SHRINK, STOP, a Google search box, quick links and the Study / Gaming / Battery saver / Guard modes.
@@ -33,7 +33,7 @@ Say "Jarvis, open Notepad" or type in the chat box, in your own language. The HU
 | Ctrl+Alt+Space | Listen now |
 | Ctrl+Alt+O / D | Open / translate highlighted text |
 | Ctrl+Alt+H or Esc | Shrink |
-| Ctrl+Alt+J / K | Full HUD / Quit |
+| Ctrl+Alt+J / H / K | Talk / Show or hide HUD / Quit |
 
 Choose your language in the **CONVERSATION** box (15 languages or Auto detect).
 
