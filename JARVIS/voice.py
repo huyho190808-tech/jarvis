@@ -154,6 +154,16 @@ def listen_loop(app):
                         continue
                     if app.speaker.speaking or not (app.mic_on and features.senses["ears"]):
                         continue
+                    if time.time() < app.ptt and not tools.waiting():  # J was pressed
+                        app.ptt = 0
+                        if os.getenv("GEMINI_API_KEY"):  # the model hears which language it is
+                            app.submit("audio", audio.get_wav_data(convert_rate=16000, convert_width=2))
+                        else:
+                            try:
+                                app.submit("text", rec.recognize_google(audio, language=app.stt_code()))
+                            except Exception as e:
+                                logging.warning("speech recognition %r", e)
+                        continue
                     if app.busy:  # the AI is working: only quick commands with the wake word
                         try:
                             text = rec.recognize_google(audio, language=app.stt_code())

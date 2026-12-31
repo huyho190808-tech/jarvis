@@ -5,6 +5,7 @@ import base64, ctypes, io, json, locale, logging, queue, socket, threading, time
 from datetime import datetime
 import config, tools, features, voice, weather, skills, control, fast, language, chatreader, messaging
 from orb import Orb
+from popup import Popup
 
 logging.basicConfig(filename=config.DATA / "jarvis.log", encoding="utf-8", level=logging.WARNING,
                     format="%(asctime)s %(levelname)s %(message)s")
@@ -42,12 +43,14 @@ class NoBrain:
 
 class Bridge(QObject):
     message = pyqtSignal(str)
+    ask = pyqtSignal(str)
     window = pyqtSignal(str)
 
     def __init__(self):
         super().__init__()
         self.q, self.brain, self.view, self.visible, self.started = queue.Queue(), None, None, True, False
         self.mic_on, self.awake_until, self.busy = True, 0, False
+        self.ptt = 0  # deadline of a push-to-talk request
         self.source, self.lite = "screen", False
         chosen = config.settings["language"]
         self.lang = system_language() if chosen == "auto" else chosen  # last language used
@@ -73,6 +76,14 @@ class Bridge(QObject):
             return
         self.q.put((kind, data, reply, speak))
 
+    @pyqtSlot()
+    def talk(self):
+        """Push to talk (J): stop speaking and take the next sentence without the wake word."""
+        self.speaker.hush()
+        self.mic_on, self.ptt = True, time.time() + 8
+        self.wake_window()
+        features.beep("wake")
+
     # ----- called by the HUD -----
     @pyqtSlot()
     def ready(self):
@@ -81,7 +92,7 @@ class Bridge(QObject):
         if self.started:
             return
         self.started = True
-        tools.on_pending = lambda d: self.emit("confirm", text=d or "")
+        tools.on_pending = lambda d: (self.emit("confirm", text=d or ""), self.ask.emit(d or ""))
         features.say = lambda m: self.submit("say", m)
         features.show = lambda m: self.submit("show", m)
         features.hud = self.window.emit
@@ -399,10 +410,12 @@ def main():
             view.hide(); orb.place()
 
     bridge.window.connect(show)
+    popup = Popup(bridge.confirm, orb)
+    bridge.ask.connect(lambda d: popup.ask(d) if d and not bridge.visible else popup.hide())
     show("full")
 
     held = {}
-    actions = {0x4A: lambda: show("full"),                                  # J
+    actions = {0x4A: bridge.talk,                                            # J
                0x48: lambda: show("mini" if bridge.visible else "full"),    # H
                0x4B: app.quit,                                              # K
                0x44: lambda: bridge.submit("translate"),                    # D

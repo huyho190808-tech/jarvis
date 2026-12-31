@@ -82,6 +82,7 @@ const send=t=>J&&J.send(t);
 [['MIC',()=>J.toggle_mic()],['LOOK',()=>send('What is on my screen?')],['WEBCAM',()=>send('Look through the webcam and describe what you see')],['GMAIL',()=>send('Read my unread email')],['AGENDA',()=>send('What is on my calendar today?')],['COLORS',()=>$('pal').style.display=$('pal').style.display==='flex'?'none':'flex'],['HUSH',()=>J.hush()],['LOCK',()=>send('Lock the computer')],['SHRINK',()=>J.mini(true)]].forEach(([n,f],i)=>{const b=document.createElement('button');b.className='btn';b.textContent=n;b.style.left=(260+i*126)+'px';b.onclick=f;$('s').append(b)});
 $('yes').onclick=()=>J.confirm(true);$('no').onclick=()=>J.confirm(false);$('lang').onchange=()=>J.set_language($('lang').value);
 document.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>send(e.dataset.c));
+document.addEventListener('keydown',e=>{if(e.code==='KeyJ'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();J&&J.talk()}});
 $('f').onsubmit=e=>{e.preventDefault();const v=$('in').value.trim();if(v)send(v);$('in').value=''};
 $('gg').onsubmit=e=>{e.preventDefault();if($('q').value)J&&J.open_link('https://www.google.com/search?q='+encodeURIComponent($('q').value));$('q').value=''};
 const hist=[];

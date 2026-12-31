@@ -139,10 +139,10 @@ def report():
 ALL = [web_read, web_open_result, web_fill, web_click, set_radio, self_check]
 
 # ----- commands without a Gemini key -----
-OTHERS = [("OPENAI", "chatgpt"), ("ANTHROPIC", "claude"), ("DEEPSEEK", "deepseek")]
+OTHERS = [("OPENAI", "chatgpt"), ("ANTHROPIC", "claude"), ("DEEPSEEK", "deepseek"), ("NVIDIA", "nvidia")]
 
 def other():
-    found = next(((k, s) for k, s in OTHERS if os.getenv(k + "_API_KEY")), None)
+    found = next(((k, s) for k, s in OTHERS if os.getenv(k + "_API_KEY") and (k != "NVIDIA" or os.getenv("NVIDIA_MODEL"))), None)
     return found or (("OLLAMA", "ollama") if os.getenv("OLLAMA_MODEL") else None)
 
 def schema(fn):
@@ -161,6 +161,8 @@ def chat(system, history, text, functions, service_id=None):
     name, service = service_id or other()
     if service == "ollama":
         url, model = "http://127.0.0.1:11434/v1/chat/completions", os.getenv("OLLAMA_MODEL")
+    elif service == "nvidia":
+        url, model = "https://integrate.api.nvidia.com/v1/chat/completions", os.getenv("NVIDIA_MODEL")
     else:
         _, url, model = skills.API[service]
     if service == "claude":

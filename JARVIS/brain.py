@@ -175,6 +175,12 @@ class Brain:
                 return "", lang, reply or "Done."
             except Exception:
                 logging.exception("ollama")
+        if os.getenv("NVIDIA_API_KEY") and os.getenv("NVIDIA_MODEL") and text and not self.ran:  # backup key
+            try:
+                _, lang, reply = parse(control.chat(system, self.history, text, self.tools, ("NVIDIA", "nvidia")))
+                return "", lang, reply or "Done."
+            except Exception:
+                logging.exception("nvidia")
         busy = "429" in str(error)
         return "", "en", ("The free AI quota is used up for now. Please try again later." if busy
                           else f"I could not reach the AI service ({type(error).__name__}).")

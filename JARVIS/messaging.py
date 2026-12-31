@@ -38,6 +38,21 @@ def _word(site):
     """What the browser title of this site's window contains. For Gmail: the chosen address."""
     return (site == "gmail" and tools.gmail_account()) or LISTS[site][1]
 
+def _select_tab(word):
+    """Bring up an already open tab, also one behind others. True if found."""
+    for h, title in tools.windows():
+        if not _browser_title(title, ""):
+            continue
+        try:
+            from pywinauto import Desktop
+            for tab in Desktop(backend="uia").window(handle=h).descendants(control_type="TabItem"):
+                if word in tab.window_text().lower():
+                    tools._activate(h); tab.select()
+                    return True
+        except Exception:
+            logging.warning("could not list the tabs of %s", title, exc_info=True)
+    return False
+
 def _show(site):
     """Bring the site's browser tab up and wait for the extension in it."""
     url, word = LISTS[site][0], _word(site)
@@ -47,6 +62,8 @@ def _show(site):
         tools._activate(h)
         if chatreader.ask_page(site, {"kind": "ping"}, 4).get("ok"):
             return {"ok": True}
+    if _select_tab(word):  # already open: never add a second tab
+        return chatreader.ask_page(site, {"kind": "ping"}, 25)
     if not tools.open_url(url)["ok"]:
         return {"ok": False, "error": "Could not open the browser"}
     return chatreader.ask_page(site, {"kind": "ping"}, 25)
