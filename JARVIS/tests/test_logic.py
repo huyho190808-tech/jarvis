@@ -45,7 +45,8 @@ def post(origin):
     url = f"http://127.0.0.1:{server.server_port}"
     try: return urllib.request.urlopen(urllib.request.Request(url, b"{}", {"Origin": origin})).status
     except urllib.error.HTTPError as e: return e.code
-assert [post(o) for o in ("chrome-extension://a", "chrome-extension://b", "https://x")] == [200, 403, 403]
+assert [post(o) for o in ("chrome-extension://a", config.HELPER_ORIGIN, "https://x")] == [403, 200, 403]
+assert [post(o) for o in ("moz-extension://a", "moz-extension://b")] == [200, 403]
 
 # the tab does not answer: nothing is read
 import chatreader, messaging
@@ -198,3 +199,15 @@ messaging.call_contact("Mẹ", "zalo"); assert "ok" in tools.resolve(True)["say"
 messaging._in_front = lambda site: True
 assert tools.resolve(True)["ok"] and keys.press.call_args[0] == ("enter",) and not tools.waiting()
 print("REAL CALL KEY TESTS PASSED")
+
+# questions follow the user's language
+config.set_setting("language", "auto")
+config.spoken = "en"; assert messaging.t("vi", "en") == "en"
+config.spoken = "vi"; assert messaging.t("vi", "en") == "vi"
+# only harmless file types open
+tools.os.startfile = lambda p: None
+for n in ("a.pdf", "a.chm", "a.psm1", "a.application", "a.exe."):
+    (tmp / n).write_text("x")
+    assert tools.open_path(str(tmp / n))["ok"] is (n == "a.pdf"), n
+assert tools.open_path(str(tmp))["ok"]
+print("REVIEW FIX TESTS PASSED")
