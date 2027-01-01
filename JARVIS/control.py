@@ -124,11 +124,30 @@ def check_net():
     requests.get("https://api.open-meteo.com", timeout=5)
     return "working"
 
+LIMITS = ["YouTube ads are not blocked", "typed messages do not use Gemini Live",
+          "WhatsApp chats can be listed but not opened or written to", "no call button is found in Zalo Web",
+          "apps running as administrator cannot be controlled", "opening an app or website is not checked on screen"]
+
+def seen(when):
+    return f"connected (last contact {int(time.time() - when)} s ago)" if time.time() - when < 30 else "NOT connected now"
+
+def check_ollama():
+    if not os.getenv("OLLAMA_MODEL"):
+        return "not set up"
+    import requests
+    requests.get("http://127.0.0.1:11434/api/tags", timeout=3).raise_for_status()
+    return f"running, model {os.getenv('OLLAMA_MODEL')}"
+
 def self_check() -> dict:
-    """Test the AI key, microphone, webcam, internet and browser extension, and list recent errors."""
+    """What JARVIS can do and the real state of each part right now. Call it for any question about yourself, your abilities, or whether something works."""
+    import live, chatreader, webapps, messaging
     out = {"ok": True, "internet": test(check_net), "AI": test(check_ai), "microphone": test(check_mic),
            "webcam": test(check_camera),
-           "browser extension": "connected" if time.time() - last_seen < 5 else "not connected (optional)"}
+           "Gemini Live": test(live.status),
+           "page reading extension": seen(last_seen), "chat reader extension": seen(chatreader.last_seen),
+           "local AI (Ollama)": test(check_ollama),
+           "commands available": ", ".join(sorted(f.__name__ for f in ALL + tools.ALL + features.ALL + skills.ALL + webapps.ALL + messaging.ALL)),
+           "limits": "; ".join(LIMITS)}
     log = test(lambda: (config.DATA / "jarvis.log").read_text("utf-8", "ignore").splitlines())
     out["recent errors"] = [l[:160] for l in log if " ERROR " in l][-3:] if isinstance(log, list) else []
     tools.tainted = True

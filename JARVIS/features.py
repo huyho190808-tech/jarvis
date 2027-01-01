@@ -1,5 +1,5 @@
 """Memory, reminders, calendar, mail, camera, ASUS controls, monitoring and remote control."""
-import colorsys, email, imaplib, json, logging, math, os, re, socket, struct, threading, time, urllib.request, wave
+import colorsys, email, imaplib, json, logging, math, os, re, socket, struct, subprocess, threading, time, urllib.request, wave
 import ctypes
 from datetime import datetime, timedelta
 from email.header import decode_header, make_header
@@ -606,7 +606,10 @@ def hardware_loop():
         try:
             fire_due()
             if tick % 30 == 0 and failures < 3:  # PowerShell is slow: only every 30 s
-                temp, gpu = (tools.ps(query).split("|") + [""])[:2]
+                try:
+                    temp, gpu = (tools.ps(query, 20).split("|") + [""])[:2]
+                except subprocess.TimeoutExpired:   # a busy PC: count it, and stop asking after three
+                    temp = gpu = ""
                 failures = 0 if temp or gpu else failures + 1
                 state["gpu"] = min(100, round(float(gpu.replace(",", ".")))) if gpu else 0
                 value = float(temp.replace(",", ".")) if temp else 0

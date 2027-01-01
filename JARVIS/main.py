@@ -3,7 +3,7 @@ import sys
 sys.coinit_flags = 2
 import base64, ctypes, io, json, locale, logging, queue, socket, threading, time
 from datetime import datetime
-import config, tools, features, voice, weather, skills, control, fast, language, chatreader, messaging
+import config, tools, features, voice, weather, skills, control, fast, language, chatreader, messaging, live
 from orb import Orb
 from popup import Popup
 
@@ -59,7 +59,10 @@ class Bridge(QObject):
         self.speaker.on_done = self.wake_window
 
     def emit(self, kind, **data):
-        self.message.emit(json.dumps({"kind": kind, **data}, ensure_ascii=False, default=str))
+        try:
+            self.message.emit(json.dumps({"kind": kind, **data}, ensure_ascii=False, default=str))
+        except RuntimeError:   # JARVIS is closing: the window is already gone
+            pass
 
     def log(self, text, ok=True):
         self.emit("log", text=text[:90], ok=ok)
@@ -81,7 +84,8 @@ class Bridge(QObject):
     def talk(self):
         """Push to talk (J): stop speaking and take the next sentence without the wake word."""
         self.speaker.hush()
-        self.mic_on, self.ptt = True, time.time() + 8
+        live.skip()
+        self.mic_on, self.ptt = True, 0 if live.active else time.time() + 8
         self.wake_window()
         features.beep("wake")
 
@@ -126,6 +130,7 @@ class Bridge(QObject):
 
     @pyqtSlot()
     def hush(self):
+        live.end()
         self.speaker.hush()
 
     @pyqtSlot(str)
@@ -205,6 +210,7 @@ class Bridge(QObject):
     @pyqtSlot()
     def stop(self):
         skills.stop()
+        live.end()
         self.speaker.hush()
         self.log("Stopped")
 
@@ -344,7 +350,10 @@ class Bridge(QObject):
                         self.emit("chat", who="You", text=text)
                     heard, lang, reply = self.brain.ask(text=text, wav=data if kind == "audio" else None,
                                                         language=config.settings["language"])
-                    if reply is not None:
+                    missed = kind == "audio" and reply is not None and not self.brain.ran and fast.match(heard)
+                    if missed:
+                        self.run_fast(heard, missed, reply_cb, speak)
+                    elif reply is not None:
                         self.answer(heard, lang, reply, reply_cb, speak)
             except Exception as e:
                 logging.exception("request"); self.log(str(e), False)

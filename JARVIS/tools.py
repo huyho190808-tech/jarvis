@@ -159,7 +159,7 @@ def open_app(name: str) -> dict:
     def go():
         on_leave()
         subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + _apps[hit]])
-        return {"ok": True, "launched": hit}
+        return {"ok": True, "launched": hit, "verified": False}
     if re.search(r"uninstall|remove|reset|gỡ|卸载", hit, re.I):
         return ask_confirm(f"run '{hit}'", go)
     return go()
@@ -195,7 +195,7 @@ def open_url(url: str) -> dict:
         query = "authuser=" + urllib.parse.quote(gmail_account()) + ("&" + p.query if p.query else "")
         url = urllib.parse.urlunsplit((p.scheme, p.netloc, p.path or "/", query, p.fragment))
     on_leave()
-    return {"ok": chrome_profile_open(url) or webbrowser.open(url)}
+    return {"ok": chrome_profile_open(url) or webbrowser.open(url), "verified": False}
 
 def web_search(query: str) -> dict:
     """Show Google search results in the browser."""
@@ -381,7 +381,7 @@ def media(action: str) -> dict:
     if not code:
         return {"ok": False, "error": "Unknown action"}
     u32.keybd_event(code, 0, 1, 0); u32.keybd_event(code, 0, 3, 0)
-    return {"ok": True}
+    return {"ok": True, "verified": False}
 
 def power_now(action, delay=5):
     if action == "lock":

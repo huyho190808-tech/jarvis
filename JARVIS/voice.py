@@ -2,7 +2,9 @@
 import asyncio, logging, os, queue, re, threading, time
 import config, tools, features
 
-WAKE = re.compile(r"jarvis|giác\s*vít|贾维斯|賈維斯|ジャービス|ジャーヴィス|자비스|джарвис|जार्विस|جارفيس|จาร์วิส", re.I)
+# how "Jarvis" often comes out with different accents; add your own with WAKE_WORDS in .env
+EXTRA = [re.escape(w.strip()) for w in os.getenv("WAKE_WORDS", "").split(",") if w.strip()]
+WAKE = re.compile("".join(w + "|" for w in EXTRA) + r"jarvis|javis|jarves|jarvit|jervis|gia\s*vít|gia\s*vis|da\s*vít|chà\s*vít|giác\s*vít|贾维斯|賈維斯|ジャービス|ジャーヴィス|자비스|джарвис|जार्विस|جارفيس|จาร์วิส", re.I)
 
 def chunks(text, limit=180):
     """Sentence-sized pieces, so speech can start before everything is synthesised."""
@@ -24,6 +26,7 @@ class Speaker:
     def __init__(self, on_state, on_error):
         self.q, self.stop, self.speaking = queue.Queue(), threading.Event(), False
         self.on_state, self.on_error, self.on_done = on_state, on_error, lambda: None
+        self.online_after = 0   # the online voice is skipped until then, after it failed
         threading.Thread(target=self.run, daemon=True).start()
 
     def say(self, text, lang):
@@ -67,7 +70,7 @@ class Speaker:
                 parts.pop(0)
         files = queue.Queue(maxsize=2)
         def produce():
-            online = True
+            online = time.time() >= self.online_after
             for i, c in enumerate(parts):
                 if self.stop.is_set():
                     break
@@ -77,6 +80,7 @@ class Speaker:
                         path = self.synth(c, lang, i)
                     except Exception as e:
                         logging.warning("edge-tts failed: %r", e); online = False
+                        self.online_after = time.time() + 300
                 files.put((c, path))
             files.put(None)
         threading.Thread(target=produce, daemon=True).start()
@@ -87,6 +91,12 @@ class Speaker:
             if path and self.play(path):
                 continue
             if not self.offline(text, lang):
+                if not path:   # no Windows voice for this language: the online one is the only chance
+                    try:
+                        if self.play(self.synth(text, lang, 99)):
+                            continue
+                    except Exception as e:
+                        logging.warning("edge-tts failed: %r", e)
                 self.on_error(f"No voice for '{lang}'. Install it in Windows Settings > Time & language > Speech.")
 
     def play(self, path):
@@ -137,7 +147,7 @@ def is_answer(text):
 
 def listen_loop(app):
     import speech_recognition as sr
-    import fast  # imported here: fast.py itself imports this module
+    import fast, live  # imported here: fast.py itself imports this module
     rec = sr.Recognizer()
     rec.pause_threshold, rec.non_speaking_duration, rec.operation_timeout = 0.45, 0.3, 8
     while True:
@@ -145,9 +155,16 @@ def listen_loop(app):
             with sr.Microphone() as mic:
                 rec.adjust_for_ambient_noise(mic, 0.6)
                 app.log("Microphone ready. Say 'Jarvis'.", True)
+                read = lambda: mic.stream.read(mic.CHUNK)
+                talk = lambda first=None: live.available(app) and live.run(app, read, mic.SAMPLE_RATE, first)
                 while True:
                     if not (app.mic_on and features.senses["ears"]) or app.speaker.speaking:
                         time.sleep(0.1); continue
+                    if time.time() < app.ptt and live.available(app):   # J: start talking at once
+                        app.ptt = 0
+                        if not talk():
+                            app.ptt = time.time() + 8
+                        continue
                     try:
                         audio = rec.listen(mic, timeout=1.5, phrase_time_limit=12)
                     except sr.WaitTimeoutError:
@@ -156,6 +173,8 @@ def listen_loop(app):
                         continue
                     if time.time() < app.ptt and not tools.waiting():  # J was pressed
                         app.ptt = 0
+                        if talk(audio.get_raw_data()):
+                            continue
                         if os.getenv("GEMINI_API_KEY"):  # the model hears which language it is
                             app.submit("audio", audio.get_wav_data(convert_rate=16000, convert_width=2))
                         else:
@@ -177,7 +196,9 @@ def listen_loop(app):
                     wav = lambda: audio.get_wav_data(convert_rate=16000, convert_width=2)
                     short = len(audio.frame_data) < audio.sample_rate * audio.sample_width * 4.5
                     if auto and awake and not short and not tools.waiting():   # follow-up: the model detects the language
-                        app.submit("audio", wav()); continue
+                        if not talk(audio.get_raw_data()):
+                            app.submit("audio", wav())
+                        continue
                     try:
                         text = rec.recognize_google(audio, language=app.stt_code())
                     except sr.UnknownValueError:
@@ -186,11 +207,15 @@ def listen_loop(app):
                         continue
                     except (sr.RequestError, TimeoutError) as e:
                         logging.warning("speech recognition %s", e); app.log("Speech recognition is offline", False); continue
+                    if os.getenv("WAKE_DEBUG"):
+                        app.log("Heard: " + text)
                     if tools.waiting() and is_answer(text):
                         app.submit("text", text)
                     elif (WAKE.search(text) or awake) and fast.match(text):
                         app.submit("text", text)  # a common command: no need to send audio to the AI
                     elif WAKE.search(text) or awake:
+                        if talk(audio.get_raw_data()):
+                            continue
                         app.submit("audio", wav()) if auto else app.submit("text", text)
         except Exception as e:
             logging.exception("microphone"); app.log(f"Microphone error: {e}", False)

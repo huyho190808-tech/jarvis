@@ -153,7 +153,7 @@ def match(text):
         return reply(lambda: voice_mode(True), "Đã bật giọng nhanh.", "Fast voice is on.")
     if is_(r"(bật )?giọng (tự nhiên|thường)|natural voice"):
         return reply(lambda: voice_mode(False), "Đã dùng giọng tự nhiên.", "Natural voice is on.")
-    if is_(r"(?:mở|bật|vào|open)(?: giùm| giúp| dùm)?(?: tôi| mình)?(?: trang| web)? you ?tube(?: lên)?(?: (?:giùm|dùm|cho) (?:tôi|mình))?(?: lên)?"):
+    if is_(r"(?:mở|bật|vào|open|turn on|go to)(?: giùm| giúp| dùm)?(?: tôi| mình)?(?: trang| web)? you ?tube(?: lên)?(?: (?:giùm|dùm|cho) (?:tôi|mình))?(?: lên)?"):
         return reply(lambda: webapps.open_site("youtube"), "Đang mở YouTube.", "Opening YouTube.")
     if (m := is_(r"(?:mở|open) (trang web |web )?(.+?)( trên web| trên trình duyệt| in the browser)?")) and webapps.site_key(m[2]):
         web = bool(m[1] or m[3])
