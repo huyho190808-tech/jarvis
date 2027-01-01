@@ -19,7 +19,7 @@ def label(kind):
     return {"group": t(" (NHÓM)", " (GROUP)"), "person": ""}.get(kind, t(" (chưa rõ nhóm hay cá nhân)", " (group or one person: unknown)"))
 
 def vi():
-    return config.settings["language"] in ("vi", "auto")
+    return config.speaks_vietnamese()
 
 def t(v, e):
     return v if vi() else e

@@ -14,10 +14,13 @@ class Handler(BaseHTTPRequestHandler):
         if not self.headers.get("Origin", "").startswith(("chrome-extension://", "moz-extension://")):
             return self.send_error(403)
         origin = self.headers["Origin"]
-        trusted = os.getenv("EXTENSION_ORIGIN") or config.settings.get("extension_origin")
-        if not trusted:
-            config.set_setting("extension_origin", origin)
-        elif origin != trusted:
+        trusted = os.getenv("EXTENSION_ORIGIN")
+        if not trusted and origin.startswith("moz-extension://"):  # Firefox gives a random ID: trust the first one
+            trusted = config.settings.get("firefox_origin")
+            if not trusted:
+                config.set_setting("firefox_origin", origin)
+                trusted = origin
+        if origin != (trusted or config.HELPER_ORIGIN):
             logging.warning("rejected extension %s", origin)
             return self.send_error(403)
         global last_seen

@@ -10,10 +10,10 @@ last_seen, rejected = 0, 0  # when the extension was last accepted and refused
 
 def why_silent(site):
     """The most likely reason a page did not answer, in the user's language."""
-    vi = config.settings["language"] in ("vi", "auto")
+    vi = config.speaks_vietnamese()
     if time.time() - rejected < 60:
-        return ("JARVIS đang từ chối extension này. Thoát JARVIS, xóa dòng chat_origin trong data\\settings.json rồi mở lại." if vi
-                else "JARVIS is refusing this extension. Quit JARVIS, delete chat_origin in data\\settings.json and start again.")
+        return ("JARVIS đang từ chối extension này. Gỡ nó trong chrome://extensions rồi Load unpacked lại thư mục chat_extension." if vi
+                else "JARVIS is refusing this extension. Remove it in chrome://extensions, then load the chat_extension folder again.")
     if not last_seen:
         return ("Extension JARVIS chat reader chưa kết nối. Tải lại nó trong chrome://extensions rồi nhấn F5 ở tab tin nhắn." if vi
                 else "The JARVIS chat reader extension is not connected. Reload it in chrome://extensions, then reload the tab.")
@@ -84,7 +84,7 @@ def update(data):
         if time.time() - announced.get((site, name, preview), 0) < 600:  # the same "ok" later is news again
             return
         announced[(site, name, preview)] = time.time()
-        text = f"Tin mới trên {site} từ {name}: {preview}" if config.settings["language"] in ("vi", "auto") else f"New on {site} from {name}: {preview}"
+        text = f"Tin mới trên {site} từ {name}: {preview}" if config.speaks_vietnamese() else f"New on {site} from {name}: {preview}"
         features.show(text)
     elif not items and unread > before["unread"]:
         features.say(f"You have new activity on {site}.")  # never reads the message itself aloud
@@ -96,16 +96,13 @@ def snapshot(site):
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         origin = self.headers.get("Origin", "")
-        trusted = config.settings.get("chat_origin")
         global last_seen, rejected
-        if not origin.startswith("chrome-extension://") or (trusted and origin != trusted):
+        if origin != config.CHAT_ORIGIN:
             if origin.startswith("chrome-extension://"):
                 rejected = time.time()
                 logging.warning("rejected chat extension %s", origin)
             return self.send_error(403)
         last_seen = time.time()
-        if not trusted:
-            config.set_setting("chat_origin", origin)
         try:
             answer = exchange(json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 100000))))
         except (ValueError, TypeError, AttributeError, KeyError):

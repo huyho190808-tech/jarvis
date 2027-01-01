@@ -22,6 +22,7 @@ To phone someone in Messenger, Instagram or Zalo call call_contact. It only pres
 When a message tool fails, tell the user its error as it is; do not guess another reason.
 Never send a message with press_keys, click_element or type_text. To retry, call draft_message again.
 To see or summarise a whole inbox ("mess", "ig", Zalo, WhatsApp) call read_inbox; for mail call read_gmail.
+To only open YouTube call open_site("youtube"); call play_youtube only when the user names what to watch or hear.
 For an alarm with music call set_reminder with when and youtube (what to play). No plan needed.
 To do something later, call set_reminder with minutes or when, plus website or task. A request starting with [hẹn giờ] is due now: do it, do not schedule it again.
 Reading inboxes needs no plan, and a message summary may be longer than the sentence limit.

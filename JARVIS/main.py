@@ -54,6 +54,7 @@ class Bridge(QObject):
         self.source, self.lite = "screen", False
         chosen = config.settings["language"]
         self.lang = system_language() if chosen == "auto" else chosen  # last language used
+        config.spoken = self.lang
         self.speaker = voice.Speaker(lambda s: self.emit("state", value=s), lambda m: self.log(m, False))
         self.speaker.on_done = self.wake_window
 
@@ -96,6 +97,7 @@ class Bridge(QObject):
         features.say = lambda m: self.submit("say", m)
         features.show = lambda m: self.submit("show", m)
         features.hud = self.window.emit
+        tools.on_leave = lambda: self.window.emit("mini")
         features.open_mic = lambda: setattr(self, "mic_on", True)
         features.submit = lambda text, reply, speak: self.submit("text", text, reply, speak)
         for f in (self.brain_loop, lambda: voice.listen_loop(self), self.data_loop, self.view_loop, skills.clip_loop, control.serve, chatreader.serve, lambda: weather.loop(lambda d: self.emit("weather", **d))):
@@ -131,7 +133,7 @@ class Bridge(QObject):
         if code == "auto" or code in config.LANGUAGES:
             config.set_setting("language", code)
             if code != "auto":
-                self.lang = code
+                self.lang = config.spoken = code
 
     @pyqtSlot(bool)
     def confirm(self, yes):
@@ -241,7 +243,7 @@ class Bridge(QObject):
     def answer(self, heard, lang, text, reply_cb=None, speak=True):
         lang = language.detect(text, lang or self.lang)  # the voice follows the words, not the AI's label
         if lang in config.LANGUAGES:
-            self.lang = lang
+            self.lang = config.spoken = lang
         if heard:
             self.emit("chat", who="You", text=heard)
         self.emit("chat", who="JARVIS", text=text)
@@ -269,7 +271,8 @@ class Bridge(QObject):
             logging.exception("fast"); r = {"ok": False, "error": f"{type(e).__name__}: {e}"}
         problem = ""
         if r.get("needs_confirmation"):
-            problem = "Cần Ngài xác nhận." if lang == "vi" else "Please confirm."
+            if sentence not in ("Chờ Ngài xác nhận.", "Waiting for your confirmation."):
+                problem = "Cần Ngài xác nhận." if lang == "vi" else "Please confirm."
         elif not r.get("ok"):
             self.log(str(r.get("error", "")), False)  # tool errors are English: shown, not read aloud
             if not r.get("say"):
@@ -308,6 +311,8 @@ class Bridge(QObject):
             try:
                 self.busy = True
                 self.emit("state", value="think")
+                if kind == "text" and not data.startswith("["):  # questions asked by tools use this language
+                    config.spoken = language.detect(data, self.lang)
                 if kind == "say":
                     self.answer("", self.lang, self.brain.translate(data, self.lang))
                 elif kind == "show":
@@ -408,11 +413,18 @@ def main():
             ctypes.windll.user32.SetWindowDisplayAffinity(int(view.winId()), 0x11)
         else:
             view.hide(); orb.place()
+            if item := tools.waiting():  # keep the Confirm box reachable
+                popup.ask(item[0])
 
     bridge.window.connect(show)
     popup = Popup(bridge.confirm, orb)
     bridge.ask.connect(lambda d: popup.ask(d) if d and not bridge.visible else popup.hide())
     show("full")
+
+    def covered():  # another window took over the only screen: show the reactor
+        if bridge.visible and len(app.screens()) == 1 and app.applicationState() != Qt.ApplicationState.ApplicationActive:
+            show("mini")
+    app.applicationStateChanged.connect(lambda _: QTimer.singleShot(600, covered))
 
     held = {}
     actions = {0x4A: bridge.talk,                                            # J

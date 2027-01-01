@@ -35,6 +35,16 @@ LANGUAGES = {
 }
 FALLBACK_VOICE = "en-US-AndrewMultilingualNeural"
 
+# fixed by the "key" line in each extension's manifest.json, so no other extension can take their place
+HELPER_ORIGIN = "chrome-extension://oiakeofeeonngfpocccmadhjcfenpdhh"
+CHAT_ORIGIN = "chrome-extension://fnecaapmhjhjcdijiajoegdoljiempnb"
+
+spoken = "vi"  # language the user is using now; main.py keeps it up to date
+
+def speaks_vietnamese():
+    chosen = settings["language"]
+    return (spoken if chosen == "auto" else chosen) == "vi"
+
 _lock = threading.RLock()
 
 def load(name, default):

@@ -28,6 +28,8 @@ if errorlevel 2 goto shortcut
 winget install -e --id Ollama.Ollama --accept-source-agreements --accept-package-agreements
 set "OL=%LOCALAPPDATA%\Programs\Ollama\ollama.exe"
 "%OL%" pull qwen3.5:4b || (echo Ollama setup did not finish, see GUIDE.md. & goto shortcut)
+setx OLLAMA_CONTEXT_LENGTH 16384 >nul
+echo Restart Ollama (or the PC) once so it uses the larger context.
 .venv\Scripts\python -c "import re,pathlib;p=pathlib.Path('.env');p.write_text(re.sub(r'(?m)^OLLAMA_MODEL=.*$','OLLAMA_MODEL=qwen3.5:4b',p.read_text('utf-8')),'utf-8')"
 :shortcut
 powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\JARVIS.lnk');$s.TargetPath=(Resolve-Path 'run.bat').Path;$s.WorkingDirectory=(Get-Location).Path;$s.Save()"

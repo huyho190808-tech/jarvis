@@ -8,6 +8,7 @@ u32 = ctypes.windll.user32
 NO_WINDOW = 0x08000000
 pending = None            # (description, function, created) waiting for the user's confirmation
 on_pending = lambda desc: None
+on_leave = lambda: None   # another window is about to open: shrink the HUD
 last_external = None      # last focused window that is not Jarvis
 tainted = False           # True after reading mail or the screen in the current request
 RISKY = (r"delete|remove|send|\bpay|buy|purchase|order|submit|format|uninstall|confirm|xóa|xoá|gửi|thanh toán|mua|gỡ|"
@@ -156,6 +157,7 @@ def open_app(name: str) -> dict:
     if not hit:
         return {"ok": False, "error": f"No installed app matches '{name}'"}
     def go():
+        on_leave()
         subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + _apps[hit]])
         return {"ok": True, "launched": hit}
     if re.search(r"uninstall|remove|reset|gỡ|卸载", hit, re.I):
@@ -192,6 +194,7 @@ def open_url(url: str) -> dict:
         p = urllib.parse.urlsplit(url)
         query = "authuser=" + urllib.parse.quote(gmail_account()) + ("&" + p.query if p.query else "")
         url = urllib.parse.urlunsplit((p.scheme, p.netloc, p.path or "/", query, p.fragment))
+    on_leave()
     return {"ok": chrome_profile_open(url) or webbrowser.open(url)}
 
 def web_search(query: str) -> dict:
@@ -199,7 +202,9 @@ def web_search(query: str) -> dict:
     return open_url("https://www.google.com/search?q=" + urllib.parse.quote(query))
 
 def play_youtube(query: str, autoplay: bool = True) -> dict:
-    """Play the first YouTube result for a query, or only show results when autoplay is false."""
+    """Play the first YouTube result. Only when the user names what to watch or hear; to just open YouTube use open_site."""
+    if query.strip().lower() in ("", "youtube"):
+        return open_url("https://www.youtube.com/")
     results = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(query)
     if autoplay:
         try:
@@ -286,15 +291,16 @@ def find_files(keyword: str) -> dict:
     return {"ok": True, "results": hits}
 
 def open_path(path: str) -> dict:
-    """Open a document or folder (never runs programs or scripts)."""
+    """Open a folder, document, picture, music or video file (never runs programs or scripts)."""
     p = Path(path)
     if not p.exists():
         return {"ok": False, "error": "Path does not exist"}
     name = p.name.rstrip(". ")  # Windows ignores trailing dots and spaces: "a.exe." runs a.exe
-    blocked = (".exe .bat .cmd .ps1 .vbs .vbe .js .jse .wsf .wsh .msi .msp .scr .reg .lnk .py .pyw .jar .hta .com .url "
-               ".pif .cpl .msc .scf .appref-ms").split()
-    if ":" in name or "." + name.rsplit(".", 1)[-1].lower() in blocked:
-        return {"ok": False, "error": "Running executable files is not allowed"}
+    allowed = (".txt .md .log .csv .json .pdf .rtf .doc .docx .xls .xlsx .ppt .pptx .odt .ods .odp "
+               ".png .jpg .jpeg .gif .bmp .webp .heic .tif .tiff .mp3 .wav .flac .m4a .aac .ogg "
+               ".mp4 .mkv .avi .mov .wmv .webm .zip .rar .7z").split()
+    if ":" in name or not (p.is_dir() or "." + name.rsplit(".", 1)[-1].lower() in allowed):
+        return {"ok": False, "error": "Only folders, documents, pictures, music and videos can be opened"}
     os.startfile(p)
     return {"ok": True}
 
